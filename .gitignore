@@ -3,3 +3,5 @@ dist/
 coverage/
 *.log
 *.tgz
+bun.lock
+bun.lockb

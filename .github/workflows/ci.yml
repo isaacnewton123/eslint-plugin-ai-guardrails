@@ -36,7 +36,7 @@ jobs:
         run: npm run check:version
 
       - name: Check package exports (publint)
-        run: npx publint
+        run: npx publint --pack npm
 
       - name: Check TypeScript types (attw)
         if: matrix.node-version != 18

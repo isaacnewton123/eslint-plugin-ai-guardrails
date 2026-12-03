@@ -156,7 +156,7 @@ jobs:
         run: npm test
 
       - name: Check package exports (publint)
-        run: npx publint
+        run: npx publint --pack npm
 
       - name: Check TypeScript types (attw)
         run: npx @arethetypeswrong/cli --pack
