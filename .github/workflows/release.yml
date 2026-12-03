@@ -1,0 +1,257 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run validation, tests, and npm publish --dry-run without publishing or creating a GitHub Release'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate release metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      dry_run: ${{ steps.meta.outputs.dry_run }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Verify version sync (package.json vs built plugin meta)
+        run: npm run check:version
+
+      - name: Validate tag, changelog, and npm availability
+        id: meta
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          IS_DRY_RUN="false"
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" && "${INPUT_DRY_RUN}" == "true" ]]; then
+            IS_DRY_RUN="true"
+          fi
+
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          echo "package.json version: ${PKG_VERSION}"
+
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            TAG_VERSION="${REF_NAME#v}"
+            if [[ "${TAG_VERSION}" != "${PKG_VERSION}" ]]; then
+              echo "::error::Tag version (${TAG_VERSION} from ${REF_NAME}) does not match package.json version (${PKG_VERSION})."
+              exit 1
+            fi
+          elif [[ "${IS_DRY_RUN}" != "true" ]]; then
+            echo "::error::Non-dry-run release must be triggered from a v*.*.* tag (got ${REF_TYPE}: ${REF_NAME})."
+            exit 1
+          fi
+
+          PKG_VERSION="${PKG_VERSION}" node - <<'EOF'
+          const fs = require('node:fs');
+          const version = process.env.PKG_VERSION;
+          const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const changelog = fs.readFileSync('CHANGELOG.md', 'utf8');
+          const headingRe = new RegExp(`^## \\[${escaped}\\]`, 'm');
+          if (!headingRe.test(changelog)) {
+            console.error(`Missing CHANGELOG.md section heading: ## [${version}]`);
+            process.exit(1);
+          }
+          console.log(`CHANGELOG.md heading verified for ${version}`);
+          EOF
+
+          set +e
+          NPM_VIEW_OUTPUT=$(npm view "eslint-plugin-ai-guardrails@${PKG_VERSION}" version 2>&1)
+          NPM_VIEW_STATUS=$?
+          set -e
+
+          if [[ ${NPM_VIEW_STATUS} -eq 0 ]]; then
+            if [[ "${IS_DRY_RUN}" == "true" ]]; then
+              echo "::warning::eslint-plugin-ai-guardrails@${PKG_VERSION} already exists on npm (continuing because dry_run=true)."
+            else
+              echo "::error::eslint-plugin-ai-guardrails@${PKG_VERSION} is already published on npm."
+              exit 1
+            fi
+          else
+            if [[ "${NPM_VIEW_OUTPUT}" != *"E404"* && "${NPM_VIEW_OUTPUT}" != *"404 Not Found"* ]]; then
+              echo "::error::Unexpected error checking npm registry for eslint-plugin-ai-guardrails@${PKG_VERSION}:"
+              echo "${NPM_VIEW_OUTPUT}"
+              exit 1
+            fi
+            echo "Verified eslint-plugin-ai-guardrails@${PKG_VERSION} is not yet published on npm (404)."
+          fi
+
+          IS_PRERELEASE="false"
+          if [[ "${PKG_VERSION}" == *"-"* || ( "${REF_TYPE}" == "tag" && "${REF_NAME}" == *"-"* ) ]]; then
+            IS_PRERELEASE="true"
+          fi
+
+          echo "version=${PKG_VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "${GITHUB_OUTPUT}"
+          echo "dry_run=${IS_DRY_RUN}" >> "${GITHUB_OUTPUT}"
+
+  test:
+    name: Test and verify artifact (Node ${{ matrix.node-version }})
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (no warnings)
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Verify version sync
+        run: npm run check:version
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Check package exports (publint)
+        run: npx publint
+
+      - name: Check TypeScript types (attw)
+        run: npx @arethetypeswrong/cli --pack
+
+      - name: Tarball smoke test
+        run: npm run test:smoke
+
+  publish:
+    name: Publish to npm
+    needs: [validate, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+          cache: npm
+
+      - name: Upgrade npm for Trusted Publishing
+        run: npm install -g npm@latest
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Dry-run publish and print tarball contents
+        if: ${{ needs.validate.outputs.dry_run == 'true' }}
+        run: npm publish --dry-run
+
+      - name: Publish prerelease to npm (dist-tag next)
+        if: ${{ needs.validate.outputs.dry_run != 'true' && needs.validate.outputs.is_prerelease == 'true' }}
+        run: npm publish --provenance --access public --tag next
+
+      - name: Publish stable release to npm
+        if: ${{ needs.validate.outputs.dry_run != 'true' && needs.validate.outputs.is_prerelease != 'true' }}
+        run: npm publish --provenance --access public
+
+  github-release:
+    name: Create GitHub Release
+    needs: [validate, publish]
+    if: ${{ needs.validate.outputs.dry_run != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract changelog section
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          node - <<'EOF'
+          const fs = require('node:fs');
+          const version = process.env.RELEASE_VERSION;
+          const changelog = fs.readFileSync('CHANGELOG.md', 'utf8');
+          const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const match = changelog.match(
+            new RegExp(`^## \\[${escaped}\\][^\\r\\n]*\\r?\\n([\\s\\S]*?)(?=^## \\[|(?![\\s\\S]))`, 'm')
+          );
+          if (!match || !match[1].trim()) {
+            console.error(`Could not extract non-empty CHANGELOG.md notes for ${version}`);
+            process.exit(1);
+          }
+          fs.writeFileSync('/tmp/release-notes.md', `${match[1].trim()}\n`, 'utf8');
+          EOF
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+          IS_PRERELEASE: ${{ needs.validate.outputs.is_prerelease }}
+        run: |
+          set -euo pipefail
+          EXTRA_FLAGS=()
+          if [[ "${IS_PRERELEASE}" == "true" ]]; then
+            EXTRA_FLAGS+=(--prerelease)
+          fi
+          gh release create "${TAG_NAME}" \
+            --title "${TAG_NAME}" \
+            --notes-file /tmp/release-notes.md \
+            "${EXTRA_FLAGS[@]}"
