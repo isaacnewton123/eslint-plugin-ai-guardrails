@@ -23,7 +23,8 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
-    "ai-guardrails": "dist/cli.js"
+    "ai-guardrails": "dist/cli.js",
+    "eslint-plugin-ai-guardrails": "dist/cli.js"
   },
   "files": [
     "dist",
