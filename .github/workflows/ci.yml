@@ -32,6 +32,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Check package exports (publint)
+        run: npx publint
+
+      - name: Check TypeScript types (attw)
+        if: matrix.node-version != 18
+        run: npx @arethetypeswrong/cli --pack
+
       - name: Test
         run: npm test
 
