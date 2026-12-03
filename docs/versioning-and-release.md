@@ -12,6 +12,8 @@ This project uses [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH
 
 ## Release Checklist
 
+> **Version Sync Requirement:** Every version bump MUST update **`package.json`**, **`src/index.ts`** (`plugin.meta.version`), and **`CHANGELOG.md`** together. CI and the release workflow automatically enforce that `package.json` and `src/index.ts` (via built `dist/index.js`) stay in sync using `npm run check:version`.
+
 1. **Ensure clean working tree**
 
 ```bash

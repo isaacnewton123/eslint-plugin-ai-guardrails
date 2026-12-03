@@ -47,6 +47,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/postbuild-cli.js && node scripts/postbuild-esm.js",
+    "check:version": "node scripts/check-version-sync.mjs",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "lint": "eslint . --ext .ts --max-warnings 0",
     "prepack": "npm run clean && npm run build",

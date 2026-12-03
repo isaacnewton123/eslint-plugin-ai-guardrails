@@ -32,6 +32,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Verify version sync
+        run: npm run check:version
+
       - name: Check package exports (publint)
         run: npx publint
 
