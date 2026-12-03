@@ -62,7 +62,7 @@ type PluginBase = Omit<PluginWithMeta, 'flatConfigs'>;
 const pluginBase: PluginBase = {
   meta: {
     name: 'eslint-plugin-ai-guardrails',
-    version: '1.3.2'
+    version: '1.4.0'
   },
   rules,
   configs

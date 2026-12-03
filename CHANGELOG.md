@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-03
+
+> No rule behavior, defaults, or thresholds changed in this release.
+
+### Added
+
+- **Dual CJS/ESM `exports` map**: Added an explicit `exports` map in `package.json` with a thin ESM wrapper (`dist/index.mjs` + `dist/index.d.mts` generated at build time) exposing `default`, `rules`, `configs`, and `flatConfigs` alongside CommonJS `dist/index.js`, and marked `@typescript-eslint/parser` as an optional peer dependency.
+- **Second CLI bin alias**: Registered `eslint-plugin-ai-guardrails` alongside `ai-guardrails` in `package.json` `bin`, matching `npx eslint-plugin-ai-guardrails init`.
+- **Tarball smoke test (`npm run test:smoke`)**: Packs a release tarball, installs it into clean fixtures, verifies ESLint flat config reports `ai-guardrails/max-function-lines`, and verifies both CLI bins run cleanly.
+- **Version-sync guard (`npm run check:version`)**: Enforces in CI and release validation that `package.json` version matches `plugin.meta.version` in built `dist/index.js`.
+
+### Fixed
+
+- **Executable CLI binary**: Normalized `dist/cli.js` to an LF shebang and set POSIX executable permissions (`chmod 0755`) in postbuild, backed by a CLI build test.
+- **Package export linting with npm**: Removed stray `bun.lock`, ignored `bun.lock`/`bun.lockb`, and passed `--pack npm` to `publint` in workflows so CI does not crash with `spawn bun ENOENT`.
+
+### Internal
+
+- **Build and CI gates**: Separated `build` from `lint`, added cross-platform `clean` and `prepack`, and wired `publint`, `@arethetypeswrong/cli`, `check:version`, and `test:smoke` into CI.
+- **Trusted Publishing release workflow (`.github/workflows/release.yml`)**: Automated tag-driven (`v*.*.*`) releases using npm Trusted Publishing (OIDC) with `--provenance` and no long-lived `NPM_TOKEN`, gated by the `npm-publish` GitHub Environment, plus GitHub Release creation from `CHANGELOG.md`.
+
 ## [1.3.2] - 2026-05-11
 
 ### Internal
