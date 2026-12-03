@@ -32,6 +32,19 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Verify version sync
+        run: npm run check:version
+
+      - name: Check package exports (publint)
+        run: npx publint --pack npm
+
+      - name: Check TypeScript types (attw)
+        if: matrix.node-version != 18
+        run: npx @arethetypeswrong/cli --pack
+
+      - name: Tarball smoke test
+        run: npm run test:smoke
+
       - name: Test
         run: npm test
 
