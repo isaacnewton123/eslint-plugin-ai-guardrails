@@ -52,7 +52,8 @@
     "lint": "eslint . --ext .ts --max-warnings 0",
     "prepack": "npm run clean && npm run build",
     "prepublishOnly": "npm run clean && npm run build && npm test",
-    "test": "jest"
+    "test": "jest",
+    "test:smoke": "node scripts/smoke-test.mjs"
   },
   "peerDependencies": {
     "@typescript-eslint/parser": "^6.0.0 || ^7.0.0 || ^8.0.0",
