@@ -1,4 +1,7 @@
+import { performance } from 'node:perf_hooks';
+import { Linter } from 'eslint';
 import { TSESLint } from '@typescript-eslint/utils';
+import * as tsParser from '@typescript-eslint/parser';
 import rule from '../src/rules/max-function-lines';
 
 const ruleTester = new TSESLint.RuleTester({
@@ -64,6 +67,32 @@ ruleTester.run('max-function-lines', rule, {
         }
       `,
       options: [{ max: 3 }]
+    },
+    // Edge case: multi-line block comment containing blank lines is not double-counted
+    {
+      code: `
+        function withBlockComment() {
+          /*
+           * header
+
+           * footer
+           */
+          const x = 1;
+          return x;
+        }
+      `,
+      options: [{ max: 4, skipComments: true, skipBlankLines: true }]
+    },
+    // Edge case: trailing inline comment on code line
+    {
+      code: `
+        function withTrailingComment() {
+          const a = 1; // inline comment
+          const b = 2; // another comment
+          return a + b;
+        }
+      `,
+      options: [{ max: 3, skipComments: true, skipBlankLines: true }]
     }
   ],
   invalid: [
@@ -152,6 +181,85 @@ ruleTester.run('max-function-lines', rule, {
       `,
       options: [{ max: 4, skipComments: false, skipBlankLines: true }],
       errors: [{ messageId: 'tooManyFunctionLines' }]
+    },
+    // Edge case: both skipBlankLines and skipComments disabled
+    {
+      code: `
+        function fn() {
+          // comment
+
+          const x = 1;
+          return x;
+        }
+      `,
+      options: [{ max: 4, skipComments: false, skipBlankLines: false }],
+      errors: [{ messageId: 'tooManyFunctionLines' }]
     }
   ]
+});
+
+describe('max-function-lines performance and scaling', () => {
+  it('lints 8000 functions with comments in linear time without quadratic slowdown', () => {
+    const linter = new Linter({ configType: 'flat' });
+    const config = {
+      files: ['**/*.ts'],
+      languageOptions: {
+        parser: tsParser
+      },
+      plugins: {
+        'ai-guardrails': {
+          rules: {
+            'max-function-lines': rule
+          }
+        }
+      },
+      rules: {
+        'ai-guardrails/max-function-lines': ['warn', { max: 50, skipBlankLines: true, skipComments: true }]
+      }
+    } as unknown as Linter.FlatConfig;
+
+    const code = Array.from({ length: 8000 }, () => '() => {}; // c').join('\n') + '\n';
+
+    const start = performance.now();
+    const messages = linter.verify(code, [config], { filename: 'many-functions.ts' });
+    const elapsedMs = performance.now() - start;
+
+    expect(messages).toHaveLength(0);
+    expect(elapsedMs).toBeLessThan(2000);
+  });
+
+  it('accurately reports long functions among hundreds of short functions', () => {
+    const linter = new Linter({ configType: 'flat' });
+    const config = {
+      files: ['**/*.ts'],
+      languageOptions: {
+        parser: tsParser
+      },
+      plugins: {
+        'ai-guardrails': {
+          rules: {
+            'max-function-lines': rule
+          }
+        }
+      },
+      rules: {
+        'ai-guardrails/max-function-lines': ['warn', { max: 4, skipBlankLines: true, skipComments: true }]
+      }
+    } as unknown as Linter.FlatConfig;
+
+    const shortFns = Array.from({ length: 300 }, (_, i) => `function s${i}() {\n  return ${i};\n}`);
+    const longFns = Array.from(
+      { length: 20 },
+      (_, i) =>
+        `function l${i}() {\n  // note\n  const a = 1;\n  const b = 2;\n  const c = 3;\n  return a + b + c + ${i};\n}`
+    );
+    const code = [...shortFns, ...longFns].join('\n');
+
+    const start = performance.now();
+    const messages = linter.verify(code, [config], { filename: 'mixed-functions.ts' });
+    const elapsedMs = performance.now() - start;
+
+    expect(messages).toHaveLength(20);
+    expect(elapsedMs).toBeLessThan(2000);
+  });
 });
