@@ -1,8 +1,11 @@
+import * as parser from '@typescript-eslint/parser';
 import { TSESLint } from '@typescript-eslint/utils';
 import rule from '../src/rules/no-ai-obvious-comments';
 
 const ruleTester = new TSESLint.RuleTester({
-  parser: require.resolve('@typescript-eslint/parser')
+  languageOptions: {
+    parser
+  }
 });
 
 const generateLines = (count: number, content: string = 'const x = 1;'): string => {

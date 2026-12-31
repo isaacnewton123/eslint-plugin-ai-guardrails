@@ -14,7 +14,7 @@ The plugin is not installed in the consuming project.
 npm install --save-dev eslint-plugin-ai-guardrails
 ```
 
-If you're developing this plugin repository itself, do **not** extend `plugin:ai-guardrails/recommended` in this repo's own `.eslintrc`. The repo uses a standard TypeScript ESLint config for local development.
+If you're developing this plugin repository itself, run `npm run build` before `npm run lint`. The repo's `eslint.config.mjs` loads the built `./dist/index.mjs` directly to dogfood `aiGuardrails.flatConfigs.recommended` on `src/`.
 
 ---
 

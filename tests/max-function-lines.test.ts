@@ -1,8 +1,11 @@
+import * as parser from '@typescript-eslint/parser';
 import { TSESLint } from '@typescript-eslint/utils';
 import rule from '../src/rules/max-function-lines';
 
 const ruleTester = new TSESLint.RuleTester({
-  parser: require.resolve('@typescript-eslint/parser')
+  languageOptions: {
+    parser
+  }
 });
 
 ruleTester.run('max-function-lines', rule, {

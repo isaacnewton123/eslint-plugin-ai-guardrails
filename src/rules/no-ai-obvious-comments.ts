@@ -104,6 +104,151 @@ const isFunctionNode = (node: TSESTree.Node | null | undefined): boolean => {
   return false;
 };
 
+type CommentBlock = { comments: TSESTree.Comment[]; startLine: number; endLine: number };
+type RuleContext = TSESLint.RuleContext<MessageIds, Options>;
+
+const makeBlock = (comments: TSESTree.Comment[]): CommentBlock => ({
+  comments,
+  startLine: comments[0].loc.start.line,
+  endLine: comments[comments.length - 1].loc.end.line
+});
+
+const getBlockLoc = (block: CommentBlock) => ({
+  start: block.comments[0].loc.start,
+  end: block.comments[block.comments.length - 1].loc.end
+});
+
+const collectCommentLinesAndReportCode = (
+  allComments: TSESTree.Comment[],
+  context: RuleContext
+): Set<number> => {
+  const commentedLineNumbers = new Set<number>();
+
+  for (const comment of allComments) {
+    for (let i = comment.loc.start.line; i <= comment.loc.end.line; i++) {
+      commentedLineNumbers.add(i);
+    }
+
+    if (COMMENTED_CODE_REGEX.test(comment.value)) {
+      const trimmed = comment.value.trim();
+      if (!trimmed.startsWith('eslint-') && !trimmed.startsWith('@ts-')) {
+        context.report({ loc: comment.loc, messageId: 'commentedOutCode' });
+      }
+    }
+  }
+
+  return commentedLineNumbers;
+};
+
+const reportHorizontalAndDensity = (
+  lines: string[],
+  commentedLineNumbers: Set<number>,
+  program: TSESTree.Program,
+  context: RuleContext
+): void => {
+  for (const lineNum of commentedLineNumbers) {
+    const lineStr = lines[lineNum - 1];
+    if (lineStr.length > 80) {
+      context.report({
+        loc: { start: { line: lineNum, column: 0 }, end: { line: lineNum, column: lineStr.length } },
+        messageId: 'horizontalLimit'
+      });
+    }
+  }
+
+  const totalLines = lines.length;
+  const density = (commentedLineNumbers.size / totalLines) * 100;
+  const densityThreshold = totalLines < 50 ? 30 : 20;
+
+  if (density > densityThreshold) {
+    context.report({ node: program, messageId: 'densityLimit', data: { percent: density.toFixed(1) } });
+  }
+};
+
+const hasOnlyWhitespaceBetween = (lines: string[], startExclusive: number, endExclusive: number): boolean => {
+  for (let i = startExclusive + 1; i < endExclusive; i++) {
+    if (lines[i - 1].trim() !== '') return false;
+  }
+  return true;
+};
+
+const groupCommentBlocks = (allComments: TSESTree.Comment[], lines: string[]): CommentBlock[] => {
+  const blocks: CommentBlock[] = [];
+  let currentBlock: TSESTree.Comment[] = [];
+
+  for (const comment of allComments) {
+    if (currentBlock.length === 0) {
+      currentBlock.push(comment);
+      continue;
+    }
+
+    const prev = currentBlock[currentBlock.length - 1];
+    if (hasOnlyWhitespaceBetween(lines, prev.loc.end.line, comment.loc.start.line)) {
+      currentBlock.push(comment);
+    } else {
+      blocks.push(makeBlock(currentBlock));
+      currentBlock = [comment];
+    }
+  }
+
+  if (currentBlock.length > 0) {
+    blocks.push(makeBlock(currentBlock));
+  }
+
+  return blocks;
+};
+
+const reportVerticalLimit = (
+  block: CommentBlock,
+  nextStatement: TSESTree.ProgramStatement | undefined,
+  context: RuleContext
+): void => {
+  const blockLineCount = block.endLine - block.startLine + 1;
+  const isDocstring = isFunctionNode(nextStatement);
+
+  if (isDocstring && blockLineCount > 10) {
+    context.report({ loc: getBlockLoc(block), messageId: 'verticalLimitDocstring', data: { lines: blockLineCount } });
+  } else if (!isDocstring && blockLineCount > 3) {
+    context.report({ loc: getBlockLoc(block), messageId: 'verticalLimitInline', data: { lines: blockLineCount } });
+  }
+};
+
+const isAdjacentToStatement = (lines: string[], blockEndLine: number, stmtStartLine: number): boolean => {
+  for (let i = blockEndLine + 1; i < stmtStartLine; i++) {
+    if (lines[i - 1].trim() === '') return false;
+  }
+  return true;
+};
+
+const reportObviousComment = (
+  block: CommentBlock,
+  nextStatement: TSESTree.ProgramStatement | undefined,
+  lines: string[],
+  context: RuleContext
+): void => {
+  if (!nextStatement || !nextStatement.loc) return;
+  if (!isAdjacentToStatement(lines, block.endLine, nextStatement.loc.start.line)) return;
+
+  const combinedCommentText = block.comments.map((c) => c.value).join(' ');
+  const commentWords = new Set(extractWords(combinedCommentText));
+  if (commentWords.size === 0) return;
+
+  const statementTokens = collectIdentifiersAndStrings(nextStatement);
+  let overlap = 0;
+  for (const word of commentWords) {
+    if (statementTokens.has(word)) overlap++;
+  }
+
+  const hasTriggerWords = TRIGGER_WORDS.some((word) => commentWords.has(word));
+  const obviousIncrementComment =
+    isIncrementLikeStatement(nextStatement) &&
+    (commentWords.has('increase') || commentWords.has('increment') || commentWords.has('counter'));
+
+  if (obviousIncrementComment || (overlap >= 1 && (hasTriggerWords || commentWords.size <= 6))) {
+    context.report({ loc: getBlockLoc(block), messageId: 'obviousComment' });
+  }
+};
+
 const rule: TSESLint.RuleModule<MessageIds, Options> = {
   meta: {
     type: 'problem',
@@ -124,170 +269,24 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
   create(context) {
     const sourceCode = resolveSourceCode(context);
     const lines = sourceCode.lines;
-    const totalLines = lines.length;
 
     return {
       Program(program) {
         const allComments = sourceCode.getAllComments();
         if (allComments.length === 0) return;
 
-        let commentLinesCount = 0;
-        const commentedLineNumbers = new Set<number>();
+        const commentedLineNumbers = collectCommentLinesAndReportCode(allComments, context);
+        reportHorizontalAndDensity(lines, commentedLineNumbers, program, context);
 
-        // 1. Horizontal Limit & Basic Collection
-        for (const comment of allComments) {
-          // Density collection
-          for (let i = comment.loc.start.line; i <= comment.loc.end.line; i++) {
-            commentedLineNumbers.add(i);
-          }
-
-          // Content: Commented-out code
-          if (COMMENTED_CODE_REGEX.test(comment.value)) {
-            // Ignore standard eslint directives
-            if (!comment.value.trim().startsWith('eslint-') && !comment.value.trim().startsWith('@ts-')) {
-              context.report({
-                loc: comment.loc,
-                messageId: 'commentedOutCode'
-              });
-            }
-          }
-        }
-
-        // Horizontal checking based on actual source lines (to include // or /* markers)
-        for (const lineNum of commentedLineNumbers) {
-          const lineStr = lines[lineNum - 1];
-          if (lineStr.length > 80) {
-            context.report({
-              loc: {
-                start: { line: lineNum, column: 0 },
-                end: { line: lineNum, column: lineStr.length }
-              },
-              messageId: 'horizontalLimit'
-            });
-          }
-        }
-
-        // Density Check
-        commentLinesCount = commentedLineNumbers.size;
-        const density = (commentLinesCount / totalLines) * 100;
-        const densityThreshold = totalLines < 50 ? 30 : 20;
-
-        if (density > densityThreshold) {
-          context.report({
-            node: program,
-            messageId: 'densityLimit',
-            data: { percent: density.toFixed(1) }
-          });
-        }
-
-        // 2. Vertical Limit & Obvious Comments
-        // Group consecutive comments into blocks
-        const blocks: { comments: TSESTree.Comment[]; startLine: number; endLine: number }[] = [];
-        let currentBlock: TSESTree.Comment[] = [];
-
-        for (const comment of allComments) {
-          if (currentBlock.length === 0) {
-            currentBlock.push(comment);
-          } else {
-            const prev = currentBlock[currentBlock.length - 1];
-            // Only group if they are separated by purely whitespace lines or directly adjacent
-            let isConsecutive = true;
-            for (let i = prev.loc.end.line + 1; i < comment.loc.start.line; i++) {
-              if (lines[i - 1].trim() !== '') {
-                isConsecutive = false;
-                break;
-              }
-            }
-            if (isConsecutive) {
-              currentBlock.push(comment);
-            } else {
-              blocks.push({
-                comments: currentBlock,
-                startLine: currentBlock[0].loc.start.line,
-                endLine: currentBlock[currentBlock.length - 1].loc.end.line
-              });
-              currentBlock = [comment];
-            }
-          }
-        }
-        if (currentBlock.length > 0) {
-          blocks.push({
-            comments: currentBlock,
-            startLine: currentBlock[0].loc.start.line,
-            endLine: currentBlock[currentBlock.length - 1].loc.end.line
-          });
-        }
-
+        const blocks = groupCommentBlocks(allComments, lines);
         const statements = program.body;
 
         for (const block of blocks) {
-          const blockLineCount = block.endLine - block.startLine + 1;
-          
           const nextStatement = statements.find(
             (stmt) => stmt.loc && stmt.loc.start.line > block.endLine
           );
-
-          // Vertical Limit Check
-          const isDocstring = isFunctionNode(nextStatement);
-          if (isDocstring) {
-            if (blockLineCount > 10) {
-              context.report({
-                loc: { start: block.comments[0].loc.start, end: block.comments[block.comments.length - 1].loc.end },
-                messageId: 'verticalLimitDocstring',
-                data: { lines: blockLineCount }
-              });
-            }
-          } else {
-            if (blockLineCount > 3) {
-              context.report({
-                loc: { start: block.comments[0].loc.start, end: block.comments[block.comments.length - 1].loc.end },
-                messageId: 'verticalLimitInline',
-                data: { lines: blockLineCount }
-              });
-            }
-          }
-
-          // Obvious Comment Check
-          if (nextStatement && nextStatement.loc) {
-            // Only check if it's strictly adjacent (no blank lines between block end and statement)
-            let isAdjacent = true;
-            for (let i = block.endLine + 1; i < nextStatement.loc.start.line; i++) {
-              if (lines[i - 1].trim() === '') {
-                isAdjacent = false;
-                break;
-              }
-            }
-
-            if (isAdjacent) {
-              const combinedCommentText = block.comments.map(c => c.value).join(' ');
-              const commentWords = new Set(extractWords(combinedCommentText));
-              
-              if (commentWords.size > 0) {
-                const statementTokens = collectIdentifiersAndStrings(nextStatement);
-                let overlap = 0;
-                for (const word of commentWords) {
-                  if (statementTokens.has(word)) overlap++;
-                }
-
-                const hasTriggerWords = TRIGGER_WORDS.some((word) => commentWords.has(word));
-                const obviousIncrementComment =
-                  isIncrementLikeStatement(nextStatement) &&
-                  (commentWords.has('increase') ||
-                    commentWords.has('increment') ||
-                    commentWords.has('counter'));
-
-                if (
-                  obviousIncrementComment ||
-                  (overlap >= 1 && (hasTriggerWords || commentWords.size <= 6))
-                ) {
-                  context.report({
-                    loc: { start: block.comments[0].loc.start, end: block.comments[block.comments.length - 1].loc.end },
-                    messageId: 'obviousComment'
-                  });
-                }
-              }
-            }
-          }
+          reportVerticalLimit(block, nextStatement, context);
+          reportObviousComment(block, nextStatement, lines, context);
         }
       }
     };
