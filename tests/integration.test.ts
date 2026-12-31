@@ -39,6 +39,16 @@ describe('plugin exports', () => {
     });
   });
 
+  it('keeps legacy configs.recommended and flatConfigs.recommended files and rules in parity', () => {
+    const legacyOverride = plugin.configs.recommended.overrides[0];
+    const flatRecommended = plugin.flatConfigs.recommended;
+
+    expect(legacyOverride.files).toEqual(flatRecommended.files);
+    expect(legacyOverride.files).not.toBe(flatRecommended.files);
+    expect(legacyOverride.rules).toEqual(flatRecommended.rules);
+    expect(legacyOverride.rules).not.toBe(flatRecommended.rules);
+  });
+
   it('default export has flatConfigs (CJS interop)', () => {
     const defaultExport = plugin.default;
     expect(defaultExport).toBeDefined();
@@ -72,5 +82,62 @@ describe('plugin exports', () => {
       expect(r.meta.messages).toBeDefined();
       expect(typeof r.create).toBe('function');
     }
+  });
+});
+
+describe('lazy @typescript-eslint/parser loading', () => {
+  afterEach(() => {
+    jest.resetModules();
+    jest.dontMock('@typescript-eslint/parser');
+  });
+
+  it('defers loading @typescript-eslint/parser until flatConfigs.recommended is read and caches the preset', () => {
+    const parserLoadSpy = jest.fn();
+    const fakeParser = { parseForESLint: jest.fn() };
+
+    jest.isolateModules(() => {
+      jest.doMock('@typescript-eslint/parser', () => {
+        parserLoadSpy();
+        return fakeParser;
+      });
+
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const isolatedPlugin = require('../src/index');
+
+      // Importing the plugin and reading non-flat exports or the flatConfigs container must not load the parser
+      expect(isolatedPlugin.rules).toBeDefined();
+      expect(isolatedPlugin.configs.recommended).toBeDefined();
+      expect(isolatedPlugin.flatConfigs).toBeDefined();
+      expect(Object.keys(isolatedPlugin.flatConfigs)).toContain('recommended');
+      expect(parserLoadSpy).not.toHaveBeenCalled();
+
+      // First read of flatConfigs.recommended loads the parser once
+      const firstRead = isolatedPlugin.flatConfigs.recommended;
+      expect(parserLoadSpy).toHaveBeenCalledTimes(1);
+      expect(firstRead.languageOptions.parser).toBe(fakeParser);
+
+      // Subsequent reads return the cached reference without reloading the parser
+      const secondRead = isolatedPlugin.flatConfigs.recommended;
+      const defaultExportRead = isolatedPlugin.default.flatConfigs.recommended;
+      expect(secondRead).toBe(firstRead);
+      expect(defaultExportRead).toBe(firstRead);
+      expect(parserLoadSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('resolves languageOptions.parser to undefined without throwing when @typescript-eslint/parser is missing', () => {
+    jest.isolateModules(() => {
+      jest.doMock('@typescript-eslint/parser', () => {
+        throw new Error("Cannot find module '@typescript-eslint/parser'");
+      });
+
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const isolatedPlugin = require('../src/index');
+      const recommended = isolatedPlugin.flatConfigs.recommended;
+
+      expect(recommended).toBeDefined();
+      expect(recommended.languageOptions.parser).toBeUndefined();
+      expect(isolatedPlugin.flatConfigs.recommended).toBe(recommended);
+    });
   });
 });
