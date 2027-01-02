@@ -4,11 +4,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as readline from 'node:readline/promises';
 
+import { applyAiRuleActions } from './cli/ai-rules';
 import { c } from './cli/colors';
 import { executeInitPlan } from './cli/executor';
 import { type CliOptions, formatUsage, parseCliArgs } from './cli/options';
-import { buildInitPlan } from './cli/planner';
-import { printManualHints, printPlanSummary } from './cli/reporter';
+import { buildInitPlan, buildSyncPlan } from './cli/planner';
+import {
+  hasPendingManualEslintSetup,
+  printManualHints,
+  printPlanSummary,
+  printSyncPlanSummary,
+  printSyncPresetHint
+} from './cli/reporter';
 import { type PackageJson, fileExists, readJsonStrict } from './cli/utils';
 
 type ConfirmationResult = 'yes' | 'no' | 'eof';
@@ -76,6 +83,23 @@ const loadProjectPackageJson = (cwd: string): PackageJson => {
   }
 };
 
+const confirmOrExit = async (force: boolean): Promise<void> => {
+  const result = await confirmProceed(buildPromptMessage(force));
+  if (result === 'eof') {
+    console.error(
+      c.red(
+        '\n❌ Non-interactive stdin detected without confirmation. Re-run with --yes or --dry-run.'
+      )
+    );
+    console.error(formatUsage());
+    process.exit(1);
+  }
+  if (result === 'no') {
+    console.log(c.cyan('Operation cancelled. Your vibe remains untouched. 😎'));
+    process.exit(0);
+  }
+};
+
 /** Runs the interactive or scripted `init` workflow inside a project root. */
 export const runInit = async (cwd: string, options: CliOptions): Promise<void> => {
   const pkg = loadProjectPackageJson(cwd);
@@ -94,28 +118,62 @@ export const runInit = async (cwd: string, options: CliOptions): Promise<void> =
   }
 
   if (!options.yes) {
-    const result = await confirmProceed(buildPromptMessage(options.force));
-    if (result === 'eof') {
-      console.error(
-        c.red(
-          '\n❌ Non-interactive stdin detected without confirmation. Re-run with --yes or --dry-run.'
-        )
-      );
-      console.error(formatUsage());
-      process.exit(1);
-    }
-    if (result === 'no') {
-      console.log(c.cyan('Operation cancelled. Your vibe remains untouched. 😎'));
-      process.exit(0);
-    }
+    await confirmOrExit(options.force);
   }
 
-  executeInitPlan(cwd, pkg, plan, options);
+  const execResult = executeInitPlan(cwd, pkg, plan, options);
+  if (!execResult.ok) {
+    console.error(c.red(`\n❌ ${execResult.errorMessage}`));
+    if (execResult.stage === 'preflight') {
+      console.error(
+        c.yellow(
+          `Install "${plan.packageManager}" or re-run with --skip-install to configure files without installing packages.`
+        )
+      );
+    } else if (execResult.command) {
+      console.error(c.yellow(`Retry manually with: ${execResult.command}`));
+    }
+    process.exit(execResult.exitCode);
+  }
+
+  if (hasPendingManualEslintSetup(plan)) {
+    console.log(
+      c.yellow(
+        '\n⚠️  Setup partially complete. Manual ESLint config integration is still required before your project is AI-safe.\n'
+      )
+    );
+    return;
+  }
+
   console.log(
     c.magenta(
       c.bold(`\n✨ Setup Complete! Your project is now AI-safe.\nPowered by @isaacnewton123\n`)
     )
   );
+};
+
+/** Runs day-2 `sync` to update AI assistant rule files in place. */
+export const runSync = async (cwd: string, options: CliOptions): Promise<void> => {
+  const pkg = fileExists(cwd, 'package.json') ? loadProjectPackageJson(cwd) : {};
+
+  console.log(c.magenta(c.bold(`\n🔄 AI-Guardrails Sync - Updating AI assistant rules...\n`)));
+
+  const plan = buildSyncPlan(cwd, pkg, options);
+  printSyncPlanSummary(plan, options);
+
+  if (options.dryRun) {
+    printSyncPresetHint(plan);
+    console.log(c.cyan('\n🔍 Dry run complete. No files were modified.'));
+    return;
+  }
+
+  if (!options.yes) {
+    await confirmOrExit(options.force);
+  }
+
+  applyAiRuleActions(cwd, plan.aiRules);
+  printSyncPresetHint(plan);
+  console.log(c.magenta(c.bold('\n✨ AI assistant rules synced!\n')));
 };
 
 const main = async (): Promise<void> => {
@@ -139,6 +197,11 @@ const main = async (): Promise<void> => {
 
   if (parsed.command === 'init') {
     await runInit(process.cwd(), parsed.options);
+    return;
+  }
+
+  if (parsed.command === 'sync') {
+    await runSync(process.cwd(), parsed.options);
     return;
   }
 

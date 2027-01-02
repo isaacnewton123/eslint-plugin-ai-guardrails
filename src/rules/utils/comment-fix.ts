@@ -60,9 +60,16 @@ export const getCommentRemovalRange = (
   return [first.range[0], last.range[1]];
 };
 
-/** Returns the character offset right after a matched task-marker keyword. */
+const PAREN_METADATA_PREFIX = /^(?:[ \t]*\([^)\r\n]*\))+/u;
+
+/** Returns insertion offset after a keyword and its parenthesized tags. */
 export const getTodoInsertPosition = (
   comment: TSESTree.Comment,
   matchIndex: number,
   matchLength: number
-): number => comment.range[0] + 2 + matchIndex + matchLength;
+): number => {
+  const afterKeyword = matchIndex + matchLength;
+  const parenMatch = PAREN_METADATA_PREFIX.exec(comment.value.slice(afterKeyword));
+  const extraLength = parenMatch ? parenMatch[0].length : 0;
+  return comment.range[0] + 2 + afterKeyword + extraLength;
+};

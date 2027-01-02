@@ -1,4 +1,10 @@
-import { getFrameworkScripts, TPLS } from '../src/cli/templates';
+import {
+  getEslintManualSnippet,
+  getFrameworkBuildHint,
+  getFrameworkEslintConfig,
+  getFrameworkScripts,
+  TPLS
+} from '../src/cli/templates';
 import type { PackageManager } from '../src/cli/utils';
 
 const EXPECTED_VITE_TSCONFIG_APP_JSON = `{
@@ -60,7 +66,7 @@ const EXPECTED_VITE_TSCONFIG_NODE_JSON = `{
 }`;
 
 describe('CLI templates', () => {
-  it('provides distinct React/TypeScript ESLint flat configs for Vite and Next.js', () => {
+  it('provides distinct portable plain-array ESLint flat configs without eslint/config imports', () => {
     expect(TPLS.vite.eslintConfigJs).not.toBe(TPLS.nextjs.eslintConfigMjs);
 
     expect(TPLS.vite.eslintConfigJs).toContain('aiGuardrails.flatConfigs.recommended');
@@ -71,8 +77,9 @@ describe('CLI templates', () => {
       'tsconfigRootDir: path.dirname(fileURLToPath(import.meta.url))'
     );
     expect(TPLS.vite.eslintConfigJs).not.toContain('import.meta.dirname');
+    expect(TPLS.vite.eslintConfigJs).not.toContain('eslint/config');
     expect(TPLS.vite.eslintConfigJs).toContain(
-      "globalIgnores(['dist', 'build', 'coverage', 'node_modules'])"
+      "{ ignores: ['dist', 'build', 'coverage', 'node_modules'] }"
     );
     expect(TPLS.vite.eslintConfigJs).toContain('react-refresh/only-export-components');
     expect(TPLS.vite.eslintConfigJs).toContain('./tsconfig.app.json');
@@ -86,8 +93,9 @@ describe('CLI templates', () => {
       'tsconfigRootDir: path.dirname(fileURLToPath(import.meta.url))'
     );
     expect(TPLS.nextjs.eslintConfigMjs).not.toContain('import.meta.dirname');
+    expect(TPLS.nextjs.eslintConfigMjs).not.toContain('eslint/config');
     expect(TPLS.nextjs.eslintConfigMjs).toContain(
-      "globalIgnores(['.next', 'out', 'dist', 'build', 'coverage', 'node_modules'])"
+      "{ ignores: ['.next', 'out', 'dist', 'build', 'coverage', 'node_modules'] }"
     );
     expect(TPLS.nextjs.eslintConfigMjs).toContain("project: ['./tsconfig.json']");
     expect(TPLS.nextjs.eslintConfigMjs).not.toContain('./tsconfig.app.json');
@@ -113,22 +121,21 @@ describe('CLI templates', () => {
     );
   });
 
-  it('preserves all exported TPLS keys', () => {
+  it('preserves trimmed exported TPLS keys without unused packageScripts', () => {
     expect(Object.keys(TPLS)).toEqual(['vite', 'nextjs', 'elysia', 'generic']);
     expect(Object.keys(TPLS.vite)).toEqual([
       'viteConfigTs',
       'eslintConfigJs',
-      'packageScripts',
       'tsconfigAppJson',
       'tsconfigNodeJson',
       'tsconfigJson'
     ]);
-    expect(Object.keys(TPLS.nextjs)).toEqual(['eslintConfigMjs', 'packageScripts']);
-    expect(Object.keys(TPLS.elysia)).toEqual(['eslintConfigMjs', 'packageScripts']);
+    expect(Object.keys(TPLS.nextjs)).toEqual(['eslintConfigMjs']);
+    expect(Object.keys(TPLS.elysia)).toEqual(['eslintConfigMjs']);
     expect(Object.keys(TPLS.generic)).toEqual(['eslintConfigSnippet']);
   });
 
-  it('enforces --max-warnings 0 in Vite lintCommand and all framework lint scripts', () => {
+  it('returns guardrail-only lint and typecheck scripts across all frameworks', () => {
     expect(TPLS.vite.viteConfigTs).toContain(
       `lintCommand: 'eslint "./src/**/*.{ts,tsx}" --max-warnings 0'`
     );
@@ -140,35 +147,48 @@ describe('CLI templates', () => {
     for (const pm of managers) {
       for (const fw of frameworks) {
         const scripts = getFrameworkScripts(fw, pm);
-        expect(scripts.lint).toBe('eslint . --max-warnings 0');
-        expect(scripts.typecheck).toBe('tsc --noEmit');
-
-        if (pm !== 'bun') {
-          const joined = Object.values(scripts).join('\n');
-          expect(joined).not.toContain('bun run');
-          expect(joined).not.toContain('bunx');
-        }
+        expect(scripts).toEqual({
+          lint: 'eslint . --max-warnings 0',
+          typecheck: 'tsc --noEmit'
+        });
       }
     }
   });
 
-  it('generates package-manager-specific build and lint:watch scripts', () => {
-    expect(getFrameworkScripts('vite', 'npm').build).toBe(
-      'npm run typecheck && npm run lint && vite build'
+  it('provides optional package-manager-specific build hints and multi-format ESLint templates', () => {
+    expect(getFrameworkBuildHint('vite', 'npm')).toBe(
+      '"build": "npm run typecheck && npm run lint && vite build"'
     );
-    expect(getFrameworkScripts('vite', 'pnpm').build).toBe(
-      'pnpm run typecheck && pnpm run lint && vite build'
+    expect(getFrameworkBuildHint('nextjs', 'yarn')).toBe(
+      '"build": "yarn lint && yarn typecheck && next build"'
     );
-    expect(getFrameworkScripts('vite', 'yarn').build).toBe(
-      'yarn typecheck && yarn lint && vite build'
+    expect(getFrameworkBuildHint('elysia', 'bun')).toBe(
+      '"build": "bun run lint && bun run typecheck"'
     );
-    expect(getFrameworkScripts('vite', 'bun').build).toBe(
-      'bun run typecheck && bun run lint && vite build'
-    );
+    expect(getFrameworkBuildHint('generic', 'npm')).toBeNull();
 
-    expect(getFrameworkScripts('nextjs', 'npm')['lint:watch']).toContain('npx nodemon');
-    expect(getFrameworkScripts('nextjs', 'pnpm')['lint:watch']).toContain('pnpm dlx nodemon');
-    expect(getFrameworkScripts('nextjs', 'yarn')['lint:watch']).toContain('yarn dlx nodemon');
-    expect(getFrameworkScripts('nextjs', 'bun')['lint:watch']).toContain('bunx nodemon');
+    const viteCjsNonReact = getFrameworkEslintConfig('vite', 'strict', {
+      syntax: 'cjs',
+      hasReact: false,
+      hasSplitTsConfig: false
+    });
+    expect(viteCjsNonReact).toContain('module.exports = [');
+    expect(viteCjsNonReact).toContain('tsconfigRootDir: __dirname');
+    expect(viteCjsNonReact).not.toContain('import.meta.url');
+    expect(viteCjsNonReact).not.toContain('react-hooks');
+    expect(viteCjsNonReact).not.toContain('react-refresh');
+    expect(viteCjsNonReact).toContain('aiGuardrails.flatConfigs.strict');
+
+    const nextTs = getFrameworkEslintConfig('nextjs', 'recommended', { syntax: 'ts' });
+    expect(nextTs).toContain("import type { Linter } from 'eslint'");
+    expect(nextTs).toContain('const config: Linter.Config[] = [');
+    expect(nextTs).not.toContain('eslint/config');
+
+    expect(getEslintManualSnippet('eslint.config.cjs', 'strict', false)).toContain(
+      "const aiGuardrails = require('eslint-plugin-ai-guardrails');"
+    );
+    expect(getEslintManualSnippet('eslint.config.ts', 'relaxed', true)).toContain(
+      "import type { Linter } from 'eslint';"
+    );
   });
 });

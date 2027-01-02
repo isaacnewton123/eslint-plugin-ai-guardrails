@@ -34,17 +34,19 @@ By default, `init` runs in **non-destructive safe mode**:
 
 ### CLI Options
 
-| Flag                | Description                                                                                                                  |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `-y`, `--yes`       | Skip interactive confirmation prompt (for CI/non-interactive shells)                                                         |
-| `--dry-run`         | Preview planned changes without modifying files or installing packages                                                       |
-| `--force`           | Back up existing target files to `.bak` and overwrite them (also backs up and removes legacy `.eslintrc*`)                   |
-| `--ai-tools <list>` | Target specific AI tools (`agents`, `claude`, `copilot`, `cursor`, `windsurf`, `kiro`, or `all`; auto-detected when omitted) |
-| `--preset <name>`   | ESLint and AI guardrails preset (`relaxed`, `recommended`, or `strict`; default: `recommended`)                              |
-| `--skip-ai-rules`   | Skip detecting and generating AI assistant rule files                                                                        |
-| `--skip-install`    | Skip installing missing devDependencies                                                                                      |
-| `-v`, `--version`   | Show package version                                                                                                         |
-| `-h`, `--help`      | Show CLI usage and flag help                                                                                                 |
+| Flag                    | Description                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `-y`, `--yes`           | Skip interactive confirmation prompt (for CI/non-interactive shells)                                                         |
+| `--dry-run`             | Preview planned changes without modifying files or installing packages                                                       |
+| `--force`               | Back up existing target files to `.bak` and overwrite them (also backs up and removes legacy `.eslintrc*`)                   |
+| `--framework <name>`    | Override detected framework (`vite`, `nextjs`, `elysia`, or `generic`)                                                       |
+| `--config-format <fmt>` | Target ESLint config format (`auto`, `esm`, `cjs`, `ts`, `js`, `mjs`, `mts`, or `cts`; adds `jiti` on Node <24.3)            |
+| `--ai-tools <list>`     | Target specific AI tools (`agents`, `claude`, `copilot`, `cursor`, `windsurf`, `kiro`, or `all`; auto-detected when omitted) |
+| `--preset <name>`       | ESLint and AI guardrails preset (`relaxed`, `recommended`, or `strict`; default: `recommended`)                              |
+| `--skip-ai-rules`       | Skip detecting and generating AI assistant rule files                                                                        |
+| `--skip-install`        | Skip installing missing devDependencies                                                                                      |
+| `-v`, `--version`       | Show package version                                                                                                         |
+| `-h`, `--help`          | Show CLI usage and flag help                                                                                                 |
 
 ---
 
@@ -133,19 +135,29 @@ module.exports = [aiGuardrails.flatConfigs.recommended];
 ### `max-function-lines`
 
 ```json
-["warn", { "max": 50, "skipBlankLines": true, "skipComments": true, "skipSingleLine": false }]
+[
+  "warn",
+  {
+    "max": 50,
+    "skipBlankLines": true,
+    "skipComments": true,
+    "skipSingleLine": false,
+    "ignoreCallbacks": ["describe", "suite", "context"]
+  }
+]
 ```
 
-| Option           | Type      | Default | Description                               |
-| ---------------- | --------- | ------- | ----------------------------------------- |
-| `max`            | `number`  | `50`    | Maximum effective lines per function body |
-| `skipBlankLines` | `boolean` | `true`  | Don't count blank lines                   |
-| `skipComments`   | `boolean` | `true`  | Don't count comment lines                 |
-| `skipSingleLine` | `boolean` | `false` | Ignore single-line functions              |
+| Option            | Type       | Default                            | Description                                                                                    |
+| ----------------- | ---------- | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `max`             | `number`   | `50`                               | Maximum effective lines per function body                                                      |
+| `skipBlankLines`  | `boolean`  | `true`                             | Don't count blank lines                                                                        |
+| `skipComments`    | `boolean`  | `true`                             | Don't count comment lines                                                                      |
+| `skipSingleLine`  | `boolean`  | `false`                            | Ignore single-line functions                                                                   |
+| `ignoreCallbacks` | `string[]` | `["describe", "suite", "context"]` | Callback callee names to exempt (including `.only`, `.skip`, and `.each(...)` member variants) |
 
 ### `no-orphan-todos`
 
-By default (when both `requireReference` and `requireDate` are omitted), a TODO comment is valid if it includes **either** a tracking reference (URL, `#123`, Jira/Linear ticket key like `PROJ-123`, owner tag `(@owner)`, or custom `referencePatterns` match) **or** a valid `YYYY-MM-DD` deadline. Uppercase keywords match anywhere in a comment, while lowercase keywords only match as leading comment tags with `:` or `(` (such as `// todo:` or `// hack(...)`).
+By default (when both `requireReference` and `requireDate` are omitted), a TODO comment is valid if it includes **either** a tracking reference (URL, `#123`, Jira/Linear ticket key like `PROJ-123`, owner tag `(@owner)`, or custom `referencePatterns` match) **or** a valid structured `YYYY-MM-DD` deadline. By default (`location: "start"`), keywords match at the start of a comment line, while lowercase keywords require leading-tag punctuation (`:` or `(` such as `// todo:` or `// hack(...)`).
 
 ```json
 [
@@ -154,19 +166,23 @@ By default (when both `requireReference` and `requireDate` are omitted), a TODO 
     "dateFormat": "YYYY-MM-DD",
     "checkExpired": true,
     "referencePatterns": [],
-    "terms": ["TODO", "FIXME", "HACK"]
+    "terms": ["TODO", "FIXME", "HACK"],
+    "location": "start",
+    "ignore": []
   }
 ]
 ```
 
-| Option              | Type       | Default                     | Description                                                                                                |
-| ------------------- | ---------- | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `requireReference`  | `boolean`  | omitted (`true` or date)    | Explicitly require a URL, `#123` issue, Jira/Linear ticket key (`PROJ-123`), `(@owner)`, or custom pattern |
-| `requireDate`       | `boolean`  | omitted (ref or `true`)     | Explicitly require a `YYYY-MM-DD` date                                                                     |
-| `dateFormat`        | `string`   | `"YYYY-MM-DD"`              | Expected date format                                                                                       |
-| `checkExpired`      | `boolean`  | `true`                      | Report TODO deadlines that are strictly before today (UTC)                                                 |
-| `referencePatterns` | `string[]` | `[]`                        | Additional regex strings accepted as tracking references                                                   |
-| `terms`             | `string[]` | `["TODO", "FIXME", "HACK"]` | Keywords to enforce (uppercase markers anywhere, or lowercase leading tags with `:` or `(`)                |
+| Option              | Type                    | Default                     | Description                                                                                                |
+| ------------------- | ----------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `requireReference`  | `boolean`               | omitted (`true` or date)    | Explicitly require a URL, `#123` issue, Jira/Linear ticket key (`PROJ-123`), `(@owner)`, or custom pattern |
+| `requireDate`       | `boolean`               | omitted (ref or `true`)     | Explicitly require a structured `YYYY-MM-DD` deadline                                                      |
+| `dateFormat`        | `string`                | `"YYYY-MM-DD"`              | Expected date format                                                                                       |
+| `checkExpired`      | `boolean`               | `true`                      | Report TODO comments whose structured `YYYY-MM-DD` deadline is before today (UTC)                          |
+| `referencePatterns` | `string[]`              | `[]`                        | Additional regex strings accepted as tracking references                                                   |
+| `terms`             | `string[]`              | `["TODO", "FIXME", "HACK"]` | Keywords to enforce (uppercase markers per `location`, or lowercase leading tags with `:` or `(`)          |
+| `location`          | `"start" \| "anywhere"` | `"start"`                   | Where uppercase `terms` match: `"start"` of a comment line (default) or `"anywhere"` in the comment        |
+| `ignore`            | `string[]`              | `[]`                        | Regex strings for comments to skip even if they contain a matching TODO keyword                            |
 
 ### `no-ai-obvious-comments`
 

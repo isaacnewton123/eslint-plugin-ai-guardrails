@@ -1,6 +1,7 @@
 import { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { getRuleDocUrl } from './utils/docs-url';
 import { createEffectiveLineCounter, type EffectiveLineCounter } from './utils/effective-lines';
+import { getFunctionName, isIgnoredCallback } from './utils/function-name';
 import { getFunctionHeaderLoc } from './utils/report-loc';
 import { resolveSourceCode } from './utils/source-code';
 
@@ -10,6 +11,7 @@ type Options = [
     skipBlankLines?: boolean;
     skipComments?: boolean;
     skipSingleLine?: boolean;
+    ignoreCallbacks?: string[];
   }
 ];
 
@@ -19,50 +21,8 @@ const defaultOptions = {
   max: 50,
   skipBlankLines: true,
   skipComments: true,
-  skipSingleLine: false
-};
-
-const getFunctionName = (node: TSESTree.Node): string => {
-  if (node.type === 'FunctionDeclaration' && node.id) {
-    return node.id.name;
-  }
-
-  if (
-    node.parent?.type === 'ExportDefaultDeclaration' &&
-    (node.type === 'FunctionDeclaration' ||
-      node.type === 'FunctionExpression' ||
-      node.type === 'ArrowFunctionExpression')
-  ) {
-    return 'default';
-  }
-
-  if (
-    (node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') &&
-    node.parent
-  ) {
-    if (node.parent.type === 'VariableDeclarator' && node.parent.id.type === 'Identifier') {
-      return node.parent.id.name;
-    }
-    if (node.parent.type === 'AssignmentExpression' && node.parent.left.type === 'Identifier') {
-      return node.parent.left.name;
-    }
-    if (node.parent.type === 'Property' && node.parent.key.type === 'Identifier') {
-      return node.parent.key.name;
-    }
-    if (node.parent.type === 'MethodDefinition' || node.parent.type === 'PropertyDefinition') {
-      if (node.parent.key.type === 'Identifier') {
-        return node.parent.key.name;
-      }
-      if (node.parent.key.type === 'PrivateIdentifier') {
-        return `#${node.parent.key.name}`;
-      }
-      if (node.parent.key.type === 'Literal') {
-        return String(node.parent.key.value);
-      }
-    }
-  }
-
-  return '<anonymous>';
+  skipSingleLine: false,
+  ignoreCallbacks: ['describe', 'suite', 'context'] as string[]
 };
 
 const rule: TSESLint.RuleModule<MessageIds, Options> = {
@@ -79,7 +39,11 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
           max: { type: 'number', minimum: 1 },
           skipBlankLines: { type: 'boolean' },
           skipComments: { type: 'boolean' },
-          skipSingleLine: { type: 'boolean' }
+          skipSingleLine: { type: 'boolean' },
+          ignoreCallbacks: {
+            type: 'array',
+            items: { type: 'string', minLength: 1 }
+          }
         },
         additionalProperties: false
       }
@@ -93,6 +57,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
   create(context) {
     const sourceCode = resolveSourceCode(context);
     const options = { ...defaultOptions, ...(context.options[0] ?? {}) };
+    const ignoredCallees = new Set(options.ignoreCallbacks);
     let lineCounter: EffectiveLineCounter | null = null;
 
     const checkFunction = (
@@ -101,7 +66,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
         | TSESTree.FunctionExpression
         | TSESTree.ArrowFunctionExpression
     ): void => {
-      if (!node.body.loc) {
+      if (!node.body.loc || isIgnoredCallback(node, ignoredCallees)) {
         return;
       }
 
