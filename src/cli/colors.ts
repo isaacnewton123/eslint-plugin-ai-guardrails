@@ -1,8 +1,26 @@
+export const shouldUseColor = (): boolean => {
+  const noColor = process.env.NO_COLOR;
+  if (noColor !== undefined && noColor !== '') {
+    return false;
+  }
+
+  const forceColor = process.env.FORCE_COLOR;
+  if (forceColor !== undefined && forceColor !== '') {
+    const normalized = forceColor.trim().toLowerCase();
+    return normalized !== '0' && normalized !== 'false';
+  }
+
+  return Boolean(process.stdout.isTTY);
+};
+
+const wrap = (code: string, message: string): string =>
+  shouldUseColor() ? `\x1b[${code}m${message}\x1b[0m` : message;
+
 export const c = {
-  green: (m: string) => `\x1b[32m${m}\x1b[0m`,
-  yellow: (m: string) => `\x1b[33m${m}\x1b[0m`,
-  cyan: (m: string) => `\x1b[36m${m}\x1b[0m`,
-  red: (m: string) => `\x1b[31m${m}\x1b[0m`,
-  magenta: (m: string) => `\x1b[35m${m}\x1b[0m`,
-  bold: (m: string) => `\x1b[1m${m}\x1b[0m`
+  green: (m: string) => wrap('32', m),
+  yellow: (m: string) => wrap('33', m),
+  cyan: (m: string) => wrap('36', m),
+  red: (m: string) => wrap('31', m),
+  magenta: (m: string) => wrap('35', m),
+  bold: (m: string) => wrap('1', m)
 };
