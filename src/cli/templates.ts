@@ -60,7 +60,9 @@ export const getFrameworkScripts = (
   };
 };
 
-const REACT_TS_ESLINT_CONFIG = `import js from '@eslint/js'
+const VITE_TS_ESLINT_CONFIG = `import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import js from '@eslint/js'
 import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
@@ -88,7 +90,7 @@ export default defineConfig([
       },
       parserOptions: {
         project: ['./tsconfig.app.json', './tsconfig.node.json'],
-        tsconfigRootDir: import.meta.dirname,
+        tsconfigRootDir: path.dirname(fileURLToPath(import.meta.url)),
       },
     },
     rules: {
@@ -102,7 +104,9 @@ export default defineConfig([
 ])
 `;
 
-const NEXTJS_TS_ESLINT_CONFIG = `import js from '@eslint/js'
+const NEXTJS_TS_ESLINT_CONFIG = `import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import js from '@eslint/js'
 import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import tseslint from 'typescript-eslint'
@@ -110,7 +114,7 @@ import aiGuardrails from 'eslint-plugin-ai-guardrails'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['.next', 'dist', 'build', 'coverage', 'node_modules']),
+  globalIgnores(['.next', 'out', 'dist', 'build', 'coverage', 'node_modules']),
 
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -129,7 +133,7 @@ export default defineConfig([
       },
       parserOptions: {
         project: ['./tsconfig.json'],
-        tsconfigRootDir: import.meta.dirname,
+        tsconfigRootDir: path.dirname(fileURLToPath(import.meta.url)),
       },
     },
     rules: {
@@ -194,7 +198,7 @@ export default defineConfig({
   ],
 })
 `,
-    eslintConfigJs: REACT_TS_ESLINT_CONFIG,
+    eslintConfigJs: VITE_TS_ESLINT_CONFIG,
     packageScripts: getFrameworkScripts('vite', 'npm'),
     tsconfigAppJson: {
       compilerOptions: createViteCompilerOptions({
