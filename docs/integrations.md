@@ -1,6 +1,6 @@
 # Integrations
 
-> **🚀 Quick Setup**: For most projects, run `npx eslint-plugin-ai-guardrails init` to automatically detect your framework and configure your project to match the AI-Guardrails standards. It's well optimized, without having to make any code changes.
+> **🚀 Quick Setup**: Run `npx eslint-plugin-ai-guardrails init` (or `npx ai-guardrails init`) to detect your framework and package manager (`npm`, `pnpm`, `yarn`, or `bun`). By default it runs non-destructively — creating only missing files, preserving existing configs and `package.json` scripts, generating `lint` scripts with `--max-warnings 0`, and printing copy-paste snippets for manual merges. Use `--dry-run` to preview, `--yes` for non-interactive runs, `--force` to back up (`.bak`) and overwrite existing files, `--skip-ai-rules`, or `--skip-install`.
 
 ---
 
@@ -168,7 +168,7 @@ Express projects using ESLint v8 can use the legacy `.eslintrc` config.
 
 ## ⭐ Elysia / Hono / Bun + TypeScript
 
-Bun-based backends (Elysia, Hono) work with ESLint v9 flat config.
+Bun-based backends (Elysia, Hono) work with ESLint v9 flat config. The `init` CLI detects **Elysia** when `elysia` is listed in `package.json` dependencies; other Bun projects (such as Hono) use the generic setup while still detecting `bun` from `bun.lock`/`bun.lockb` for script generation and dependency installation.
 
 **ESLint config** (`eslint.config.mjs`):
 
