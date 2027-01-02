@@ -36,27 +36,30 @@ const extractWords = (input: string): string[] =>
     .split(/\s+/u)
     .filter(Boolean);
 
-const collectIdentifiersAndStrings = (node: TSESTree.Node): Set<string> => {
-  const values = new Set<string>();
-  const stack: TSESTree.Node[] = [node];
+interface CommentBlock {
+  comments: TSESTree.Comment[];
+  startLine: number;
+  endLine: number;
+  loc: TSESTree.SourceLocation;
+}
 
-  while (stack.length > 0) {
-    const current = stack.pop();
-    if (!current) continue;
+interface StatementTokenState {
+  tokens: Set<string>;
+  stack: TSESTree.Node[];
+}
 
-    if (current.type === 'Identifier') {
-      values.add(current.name.toLowerCase());
-    }
+type VisitorKeysMap = Record<string, readonly string[] | undefined>;
 
-    if (current.type === 'Literal' && typeof current.value === 'string') {
-      for (const word of extractWords(current.value)) {
-        values.add(word);
-      }
-    }
+const pushChildNodes = (
+  current: TSESTree.Node,
+  stack: TSESTree.Node[],
+  visitorKeys: VisitorKeysMap | undefined
+): void => {
+  const record = current as unknown as Record<string, AstChild>;
+  const keys = visitorKeys?.[current.type];
 
-    const record = current as unknown as Record<string, AstChild>;
-    for (const key of Object.keys(record)) {
-      if (key === 'parent') continue;
+  if (keys) {
+    for (const key of keys) {
       const value = record[key];
       if (Array.isArray(value)) {
         for (const item of value) {
@@ -66,9 +69,20 @@ const collectIdentifiersAndStrings = (node: TSESTree.Node): Set<string> => {
         stack.push(value);
       }
     }
+    return;
   }
 
-  return values;
+  for (const key of Object.keys(record)) {
+    if (key === 'parent') continue;
+    const value = record[key];
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (isAstNode(item)) stack.push(item);
+      }
+    } else if (isAstNode(value)) {
+      stack.push(value);
+    }
+  }
 };
 
 const isIncrementLikeStatement = (statement: TSESTree.Statement): boolean => {
@@ -182,7 +196,34 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
 
         // 2. Vertical Limit & Obvious Comments
         // Group consecutive comments into blocks
-        const blocks: { comments: TSESTree.Comment[]; startLine: number; endLine: number }[] = [];
+        const blocks: CommentBlock[] = [];
+        const pushBlock = (comments: TSESTree.Comment[]): void => {
+          if (comments.length === 0) return;
+          const first = comments[0];
+          const last = comments[comments.length - 1];
+          blocks.push({
+            comments,
+            startLine: first.loc.start.line,
+            endLine: last.loc.end.line,
+            loc: { start: first.loc.start, end: last.loc.end }
+          });
+        };
+
+        const reportVerticalLimit = (
+          block: CommentBlock,
+          blockLineCount: number,
+          maxLines: number,
+          messageId: 'verticalLimitDocstring' | 'verticalLimitInline'
+        ): void => {
+          if (blockLineCount > maxLines) {
+            context.report({
+              loc: block.loc,
+              messageId,
+              data: { lines: blockLineCount }
+            });
+          }
+        };
+
         let currentBlock: TSESTree.Comment[] = [];
 
         for (const comment of allComments) {
@@ -201,87 +242,120 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
             if (isConsecutive) {
               currentBlock.push(comment);
             } else {
-              blocks.push({
-                comments: currentBlock,
-                startLine: currentBlock[0].loc.start.line,
-                endLine: currentBlock[currentBlock.length - 1].loc.end.line
-              });
+              pushBlock(currentBlock);
               currentBlock = [comment];
             }
           }
         }
-        if (currentBlock.length > 0) {
-          blocks.push({
-            comments: currentBlock,
-            startLine: currentBlock[0].loc.start.line,
-            endLine: currentBlock[currentBlock.length - 1].loc.end.line
-          });
-        }
+        pushBlock(currentBlock);
 
         const statements = program.body;
+        const visitorKeys = sourceCode.visitorKeys as VisitorKeysMap | undefined;
+        const statementTokenCache = new Map<TSESTree.Node, StatementTokenState>();
 
-        for (const block of blocks) {
-          const blockLineCount = block.endLine - block.startLine + 1;
-          
-          const nextStatement = statements.find(
-            (stmt) => stmt.loc && stmt.loc.start.line > block.endLine
-          );
+        const hasTokenOverlap = (
+          statement: TSESTree.Node,
+          commentWords: Set<string>
+        ): boolean => {
+          let state = statementTokenCache.get(statement);
+          if (!state) {
+            state = { tokens: new Set<string>(), stack: [statement] };
+            statementTokenCache.set(statement, state);
+          }
 
-          // Vertical Limit Check
-          const isDocstring = isFunctionNode(nextStatement);
-          if (isDocstring) {
-            if (blockLineCount > 10) {
-              context.report({
-                loc: { start: block.comments[0].loc.start, end: block.comments[block.comments.length - 1].loc.end },
-                messageId: 'verticalLimitDocstring',
-                data: { lines: blockLineCount }
-              });
-            }
-          } else {
-            if (blockLineCount > 3) {
-              context.report({
-                loc: { start: block.comments[0].loc.start, end: block.comments[block.comments.length - 1].loc.end },
-                messageId: 'verticalLimitInline',
-                data: { lines: blockLineCount }
-              });
+          for (const word of commentWords) {
+            if (state.tokens.has(word)) {
+              return true;
             }
           }
 
-          // Obvious Comment Check
-          if (nextStatement && nextStatement.loc) {
-            // Only check if it's strictly adjacent (no blank lines between block end and statement)
-            let isAdjacent = true;
-            for (let i = block.endLine + 1; i < nextStatement.loc.start.line; i++) {
-              if (lines[i - 1].trim() === '') {
-                isAdjacent = false;
-                break;
+          while (state.stack.length > 0) {
+            const current = state.stack.pop();
+            if (!current) continue;
+
+            let matched = false;
+
+            if (current.type === 'Identifier') {
+              const lower = current.name.toLowerCase();
+              state.tokens.add(lower);
+              if (commentWords.has(lower)) {
+                matched = true;
+              }
+            } else if (current.type === 'Literal' && typeof current.value === 'string') {
+              for (const word of extractWords(current.value)) {
+                state.tokens.add(word);
+                if (commentWords.has(word)) {
+                  matched = true;
+                }
               }
             }
 
-            if (isAdjacent) {
-              const combinedCommentText = block.comments.map(c => c.value).join(' ');
-              const commentWords = new Set(extractWords(combinedCommentText));
-              
-              if (commentWords.size > 0) {
-                const statementTokens = collectIdentifiersAndStrings(nextStatement);
-                let overlap = 0;
-                for (const word of commentWords) {
-                  if (statementTokens.has(word)) overlap++;
-                }
+            pushChildNodes(current, state.stack, visitorKeys);
 
+            if (matched) {
+              return true;
+            }
+          }
+
+          return false;
+        };
+
+        let stmtIndex = 0;
+
+        for (const block of blocks) {
+          const blockLineCount = block.endLine - block.startLine + 1;
+
+          while (
+            stmtIndex < statements.length &&
+            (!statements[stmtIndex].loc || statements[stmtIndex].loc.start.line <= block.endLine)
+          ) {
+            stmtIndex += 1;
+          }
+
+          const nextStatement = stmtIndex < statements.length ? statements[stmtIndex] : undefined;
+          const prevStatement = stmtIndex > 0 ? statements[stmtIndex - 1] : undefined;
+          const isOutsidePrevStatement =
+            !prevStatement?.loc || block.endLine > prevStatement.loc.end.line;
+
+          // Vertical Limit Check
+          const isDocstring = isOutsidePrevStatement && isFunctionNode(nextStatement);
+          reportVerticalLimit(
+            block,
+            blockLineCount,
+            isDocstring ? 10 : 3,
+            isDocstring ? 'verticalLimitDocstring' : 'verticalLimitInline'
+          );
+
+          // Obvious Comment Check
+          if (
+            isOutsidePrevStatement &&
+            nextStatement &&
+            nextStatement.loc &&
+            nextStatement.loc.start.line === block.endLine + 1
+          ) {
+            const combinedCommentText = block.comments.map((c) => c.value).join(' ');
+            const commentWords = new Set(extractWords(combinedCommentText));
+
+            if (commentWords.size > 0) {
+              const obviousIncrementComment =
+                isIncrementLikeStatement(nextStatement) &&
+                (commentWords.has('increase') ||
+                  commentWords.has('increment') ||
+                  commentWords.has('counter'));
+
+              if (obviousIncrementComment) {
+                context.report({
+                  loc: block.loc,
+                  messageId: 'obviousComment'
+                });
+              } else {
                 const hasTriggerWords = TRIGGER_WORDS.some((word) => commentWords.has(word));
-                const obviousIncrementComment =
-                  isIncrementLikeStatement(nextStatement) &&
-                  (commentWords.has('increase') ||
-                    commentWords.has('increment') ||
-                    commentWords.has('counter'));
-
                 if (
-                  obviousIncrementComment ||
-                  (overlap >= 1 && (hasTriggerWords || commentWords.size <= 6))
+                  (hasTriggerWords || commentWords.size <= 6) &&
+                  hasTokenOverlap(nextStatement, commentWords)
                 ) {
                   context.report({
-                    loc: { start: block.comments[0].loc.start, end: block.comments[block.comments.length - 1].loc.end },
+                    loc: block.loc,
                     messageId: 'obviousComment'
                   });
                 }

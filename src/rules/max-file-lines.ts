@@ -1,4 +1,5 @@
 import { TSESLint } from '@typescript-eslint/utils';
+import { countEffectiveLines } from './utils/effective-lines';
 import { resolveSourceCode } from './utils/source-code';
 
 type Options = [
@@ -46,29 +47,11 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
 
     return {
       Program(node) {
-        const lines = sourceCode.getText().split(/\r?\n/u);
-        const ignoreLines = new Set<number>();
-
-        if (options.skipBlankLines) {
-          lines.forEach((line, index) => {
-            if (line.trim() === '') {
-              ignoreLines.add(index + 1);
-            }
-          });
-        }
-
-        if (options.skipComments) {
-          for (const comment of sourceCode.getAllComments()) {
-            if (!comment.loc) {
-              continue;
-            }
-            for (let line = comment.loc.start.line; line <= comment.loc.end.line; line += 1) {
-              ignoreLines.add(line);
-            }
-          }
-        }
-
-        const actual = lines.length - ignoreLines.size;
+        const actual = countEffectiveLines(
+          sourceCode,
+          options.skipBlankLines,
+          options.skipComments
+        );
         if (actual > options.max) {
           context.report({
             node,
