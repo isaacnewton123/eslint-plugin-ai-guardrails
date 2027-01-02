@@ -123,10 +123,51 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
     {
       code: '// TODO do something\nconst a = 1;',
       options: [{ requireReference: false, requireDate: false }]
+    },
+    // Dated URL in tracked TODO does not trigger expiredTodo
+    {
+      code: '// TODO(#123): follow https://nextjs.org/blog/2025-10-21-upgrade-guide\nconst ok = true;'
+    },
+    // Bare historical prose date in tracked TODO does not trigger expiredTodo
+    {
+      code: '// TODO(#456): workaround for upstream regression introduced on 2025-05-01\nconst ok = true;'
+    },
+    // Future header deadline alongside earlier historical prose date passes
+    {
+      code: `// TODO(${FUTURE_DATE}): remove workaround added after 2024-01-15 outage\nconst ok = true;`
+    },
+    // Multiple structured deadline dates pass when latest valid deadline is in the future
+    {
+      code: `// TODO #123 due: 2024-01-01, extended until: ${FUTURE_DATE}\nconst ok = true;`
+    },
+    // Structured header date with issue inside parens and inline header date
+    {
+      code: `// TODO(#123, ${FUTURE_DATE}): clean up shim\nconst ok = true;`,
+      options: [{ requireReference: true, requireDate: true }]
+    },
+    {
+      code: `// TODO ${FUTURE_DATE}: clean up shim\nconst ok = true;`
+    },
+    // Explicit deadline label satisfies requireDate
+    {
+      code: `// TODO #123 due: ${FUTURE_DATE}\nconst ok = true;`,
+      options: [{ requireReference: true, requireDate: true }]
+    },
+    // Default location: "start" ignores mid-sentence uppercase TODO/FIXME/HACK
+    {
+      code: '// Explain how TODO items are tracked\nconst ok = true;'
+    },
+    {
+      code: '/* Discuss FIXME and HACK conventions in prose */\nconst ok = true;'
+    },
+    // ignore option skips matching comments even when starting with TODO:
+    {
+      code: '// TODO(generated): skip me\nconst ok = true;',
+      options: [{ ignore: ['^\\s*TODO\\(generated\\)'] }]
     }
   ],
   invalid: [
-    // No reference (line comment)
+    // No reference (line comment) — default either mode offers both suggestions
     {
       code: '// TODO implement this later\nconst x = 1;',
       errors: [
@@ -136,6 +177,10 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
             {
               messageId: 'addReferencePlaceholder',
               output: '// TODO (#ISSUE) implement this later\nconst x = 1;'
+            },
+            {
+              messageId: 'addDatePlaceholder',
+              output: '// TODO(YYYY-MM-DD) implement this later\nconst x = 1;'
             }
           ]
         }
@@ -167,6 +212,10 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
             {
               messageId: 'addReferencePlaceholder',
               output: '// HACK (#ISSUE): quick workaround\nconst x = 1;'
+            },
+            {
+              messageId: 'addDatePlaceholder',
+              output: '// HACK(YYYY-MM-DD): quick workaround\nconst x = 1;'
             }
           ]
         }
@@ -182,6 +231,10 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
             {
               messageId: 'addReferencePlaceholder',
               output: '/* TODO (#ISSUE): refactor this */\nconst x = 1;'
+            },
+            {
+              messageId: 'addDatePlaceholder',
+              output: '/* TODO(YYYY-MM-DD): refactor this */\nconst x = 1;'
             }
           ]
         }
@@ -203,7 +256,7 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
         }
       ]
     },
-    // Invalid date format (MM-DD-YYYY instead of YYYY-MM-DD)
+    // Invalid date format (MM-DD-YYYY instead of YYYY-MM-DD) — clean spacing after existing parens
     {
       code: '// TODO(12-01-2026): fix this\nconst x = 1;',
       options: [{ requireReference: false, requireDate: true }],
@@ -213,15 +266,15 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
           suggestions: [
             {
               messageId: 'addDatePlaceholder',
-              output: '// TODO(YYYY-MM-DD)(12-01-2026): fix this\nconst x = 1;'
+              output: '// TODO(12-01-2026) (YYYY-MM-DD): fix this\nconst x = 1;'
             }
           ]
         }
       ]
     },
-    // Both required, only future date present -> suggests reference placeholder
+    // Both required, only future date present -> inserts reference after existing parens
     {
-      code: `// TODO(${FUTURE_DATE}): fix this\nconst x = 1;`,
+      code: `// TODO(${FUTURE_DATE}): fix caching\nconst x = 1;`,
       options: [{ requireReference: true, requireDate: true }],
       errors: [
         {
@@ -229,7 +282,23 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
           suggestions: [
             {
               messageId: 'addReferencePlaceholder',
-              output: `// TODO (#ISSUE)(${FUTURE_DATE}): fix this\nconst x = 1;`
+              output: `// TODO(${FUTURE_DATE}) (#ISSUE): fix caching\nconst x = 1;`
+            }
+          ]
+        }
+      ]
+    },
+    // Both required, only parenthesized issue present -> inserts date after existing parens
+    {
+      code: '// TODO(#123): fix caching\nconst x = 1;',
+      options: [{ requireReference: true, requireDate: true }],
+      errors: [
+        {
+          messageId: 'orphanTodo',
+          suggestions: [
+            {
+              messageId: 'addDatePlaceholder',
+              output: '// TODO(#123) (YYYY-MM-DD): fix caching\nconst x = 1;'
             }
           ]
         }
@@ -245,12 +314,16 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
             {
               messageId: 'addReferencePlaceholder',
               output: '// todo (#ISSUE): fix later\nconst x = 1;'
+            },
+            {
+              messageId: 'addDatePlaceholder',
+              output: '// todo(YYYY-MM-DD): fix later\nconst x = 1;'
             }
           ]
         }
       ]
     },
-    // Invalid date (Feb 30)
+    // Invalid date (Feb 30) — clean spacing after existing parens
     {
       code: '// TODO(2026-02-30): impossible date\nconst x = 1;',
       options: [{ requireReference: false, requireDate: true }],
@@ -260,19 +333,128 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
           suggestions: [
             {
               messageId: 'addDatePlaceholder',
-              output: '// TODO(YYYY-MM-DD)(2026-02-30): impossible date\nconst x = 1;'
+              output: '// TODO(2026-02-30) (YYYY-MM-DD): impossible date\nconst x = 1;'
             }
           ]
         }
       ]
     },
-    // Expired date reports expiredTodo even when requireDate is false
+    // Orphan TODO with bare historical prose date reports orphanTodo only (not expiredTodo)
+    {
+      code: '// TODO: workaround for Safari bug from 2025-03-15\nconst x = 1;',
+      errors: [
+        {
+          messageId: 'orphanTodo',
+          suggestions: [
+            {
+              messageId: 'addReferencePlaceholder',
+              output: '// TODO (#ISSUE): workaround for Safari bug from 2025-03-15\nconst x = 1;'
+            },
+            {
+              messageId: 'addDatePlaceholder',
+              output: '// TODO(YYYY-MM-DD): workaround for Safari bug from 2025-03-15\nconst x = 1;'
+            }
+          ]
+        }
+      ]
+    },
+    // Expired header date reports expiredTodo with extendDeadline and removeExpiredTodo suggestions
     {
       code: `// TODO(${PAST_DATE}) PROJ-12: remove shim\nconst x = 1;`,
       errors: [
         {
           messageId: 'expiredTodo',
-          data: { date: PAST_DATE }
+          data: { date: PAST_DATE },
+          suggestions: [
+            {
+              messageId: 'extendDeadline',
+              output: '// TODO(YYYY-MM-DD) PROJ-12: remove shim\nconst x = 1;'
+            },
+            {
+              messageId: 'removeExpiredTodo',
+              output: 'const x = 1;'
+            }
+          ]
+        }
+      ]
+    },
+    // Expired explicit deadline label reports expiredTodo with suggestions
+    {
+      code: `// TODO #123 due: ${PAST_DATE}\nconst x = 1;`,
+      errors: [
+        {
+          messageId: 'expiredTodo',
+          data: { date: PAST_DATE },
+          suggestions: [
+            {
+              messageId: 'extendDeadline',
+              output: '// TODO #123 due: YYYY-MM-DD\nconst x = 1;'
+            },
+            {
+              messageId: 'removeExpiredTodo',
+              output: 'const x = 1;'
+            }
+          ]
+        }
+      ]
+    },
+    // Expired block comment offers valid extendDeadline and removeExpiredTodo suggestions
+    {
+      code: `/* TODO(${PAST_DATE}) #12: remove shim */\nconst x = 1;`,
+      errors: [
+        {
+          messageId: 'expiredTodo',
+          data: { date: PAST_DATE },
+          suggestions: [
+            {
+              messageId: 'extendDeadline',
+              output: '/* TODO(YYYY-MM-DD) #12: remove shim */\nconst x = 1;'
+            },
+            {
+              messageId: 'removeExpiredTodo',
+              output: 'const x = 1;'
+            }
+          ]
+        }
+      ]
+    },
+    // Multiple structured deadlines all in the past report the latest expired deadline
+    {
+      code: `// TODO #123 due: 2024-01-01 until: ${PAST_DATE}\nconst x = 1;`,
+      errors: [
+        {
+          messageId: 'expiredTodo',
+          data: { date: PAST_DATE },
+          suggestions: [
+            {
+              messageId: 'extendDeadline',
+              output: '// TODO #123 due: 2024-01-01 until: YYYY-MM-DD\nconst x = 1;'
+            },
+            {
+              messageId: 'removeExpiredTodo',
+              output: 'const x = 1;'
+            }
+          ]
+        }
+      ]
+    },
+    // location: "anywhere" flags mid-sentence uppercase TODO
+    {
+      code: '// Explain how TODO items are tracked\nconst x = 1;',
+      options: [{ location: 'anywhere' }],
+      errors: [
+        {
+          messageId: 'orphanTodo',
+          suggestions: [
+            {
+              messageId: 'addReferencePlaceholder',
+              output: '// Explain how TODO (#ISSUE) items are tracked\nconst x = 1;'
+            },
+            {
+              messageId: 'addDatePlaceholder',
+              output: '// Explain how TODO(YYYY-MM-DD) items are tracked\nconst x = 1;'
+            }
+          ]
         }
       ]
     },
@@ -290,13 +472,13 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
           suggestions: [
             {
               messageId: 'addReferencePlaceholder',
-              output: `// TODO (#ISSUE)(${FUTURE_DATE}): fix this\nconst x = 1;`
+              output: `// TODO(${FUTURE_DATE}) (#ISSUE): fix this\nconst x = 1;`
             }
           ]
         }
       ]
     },
-    // Explicit requireDate: true alone rejects reference-only TODO with date-specific message
+    // Explicit requireDate: true alone rejects reference-only TODO with evergreen hint
     {
       code: '// TODO #42: fix this\nconst x = 1;',
       options: [{ requireDate: true }],
@@ -305,7 +487,7 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
           messageId: 'orphanTodo',
           data: {
             requirement: 'a YYYY-MM-DD expiration date',
-            hint: 'add a deadline like TODO(2026-08-01)'
+            hint: 'add a deadline like TODO(YYYY-MM-DD)'
           },
           suggestions: [
             {
@@ -326,6 +508,10 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
             {
               messageId: 'addReferencePlaceholder',
               output: '// hack (#ISSUE): quick workaround\nconst x = 1;'
+            },
+            {
+              messageId: 'addDatePlaceholder',
+              output: '// hack(YYYY-MM-DD): quick workaround\nconst x = 1;'
             }
           ]
         }
@@ -340,6 +526,10 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
             {
               messageId: 'addReferencePlaceholder',
               output: '/*\n * fixme (#ISSUE): clean up\n */\nconst x = 1;'
+            },
+            {
+              messageId: 'addDatePlaceholder',
+              output: '/*\n * fixme(YYYY-MM-DD): clean up\n */\nconst x = 1;'
             }
           ]
         }
@@ -356,6 +546,10 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
             {
               messageId: 'addReferencePlaceholder',
               output: '// @todo (#ISSUE): replace stub\nconst x = 1;'
+            },
+            {
+              messageId: 'addDatePlaceholder',
+              output: '// @todo(YYYY-MM-DD): replace stub\nconst x = 1;'
             }
           ]
         }
@@ -377,6 +571,18 @@ describe('no-orphan-todos validation and non-destructive fix behavior', () => {
     ).toThrow(/Invalid referencePatterns regex/i);
   });
 
+  it('throws a clear error on invalid ignore regex', () => {
+    const linter = new Linter({ configType: 'flat' });
+
+    expect(() =>
+      linter.verify(
+        '// TODO #1\nconst x = 1;',
+        [createFlatConfig(['error', { ignore: ['[invalid'] }])],
+        { filename: 'sample.ts' }
+      )
+    ).toThrow(/Invalid ignore regex/i);
+  });
+
   it('does not auto-modify files during eslint --fix (verifyAndFix)', () => {
     const linter = new Linter({ configType: 'flat' });
     const code = '// TODO implement this later\nconst x = 1;';
@@ -387,6 +593,6 @@ describe('no-orphan-todos validation and non-destructive fix behavior', () => {
     expect(result.fixed).toBe(false);
     expect(result.output).toBe(code);
     expect(result.messages).toHaveLength(1);
-    expect(result.messages[0].suggestions).toHaveLength(1);
+    expect(result.messages[0].suggestions).toHaveLength(2);
   });
 });

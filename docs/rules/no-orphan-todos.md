@@ -12,28 +12,30 @@ This rule enforces that every TODO-style comment is actionable: linked to an iss
 
 ## What It Checks
 
-Scans **all comments** (line and block) for the configured keywords (default: `TODO`, `FIXME`, `HACK`). Uppercase markers match anywhere in a comment, while lowercase markers only match as leading comment tags with punctuation (such as `// todo:` or `// hack(...)`) so normal prose like `// This is a temporary hack for Safari` is not flagged.
+Scans **all comments** (line and block) for the configured keywords (default: `TODO`, `FIXME`, `HACK`). By default (`location: "start"`), keywords match at the start of a comment line after leading whitespace and decorative block prefixes (`*`), while lowercase markers also require trailing punctuation (`:` or `(`) so normal prose like `// Explain how TODO items are tracked` or `// This is a temporary hack for Safari` is not flagged. Set `location: "anywhere"` to match uppercase terms anywhere inside a comment.
 
-By default (when both `requireReference` and `requireDate` are omitted), a TODO comment is valid if it includes **either** a tracking reference **or** a valid `YYYY-MM-DD` deadline:
+By default (when both `requireReference` and `requireDate` are omitted), a TODO comment is valid if it includes **either** a tracking reference **or** a valid structured `YYYY-MM-DD` deadline:
 
 - **Reference**: a URL (`https://...`), issue number (`#123`), Jira/Linear ticket key (`PROJ-123`, `ENG-42`), owner tag (`(@alice)`), or a custom `referencePatterns` match
-- **Date**: a valid date in `YYYY-MM-DD` format (e.g., `TODO(2026-08-01)`)
-- **Expiration** (when `checkExpired: true`): flags any valid `YYYY-MM-DD` deadline strictly before today's UTC date with an `expiredTodo` error (today's date is treated as valid)
+- **Date**: a valid `YYYY-MM-DD` deadline in structured TODO syntax — parenthesized header metadata (e.g., `TODO(YYYY-MM-DD)` or `TODO(#123, YYYY-MM-DD)`), a date immediately after the keyword (`TODO YYYY-MM-DD:`), or an explicit deadline label (`due:`, `by`, `before`, `until`, `expires`, `deadline`). URLs and bare historical prose dates are ignored so they neither trigger false `expiredTodo` errors nor satisfy `requireDate`
+- **Expiration** (when `checkExpired: true`): inspects all structured `YYYY-MM-DD` deadlines in the comment (preferring explicit header deadlines over labeled dates, or the latest valid deadline) and flags any deadline strictly before today's UTC date with an `expiredTodo` error (today's date is treated as valid)
 
 ## Editor Suggestions
 
-For `orphanTodo` violations, this rule provides context-aware ESLint editor suggestions to insert deterministic placeholders (` (#ISSUE)`, `(YYYY-MM-DD)`, or `(YYYY-MM-DD) (#ISSUE)`) right after the TODO keyword in both line and block comments. `eslint --fix` never modifies files automatically.
+For `orphanTodo` violations, this rule provides context-aware ESLint editor suggestions to insert deterministic placeholders (` (#ISSUE)`, `(YYYY-MM-DD)`, or `(YYYY-MM-DD) (#ISSUE)`) after the TODO keyword and any existing parenthesized metadata in both line and block comments. In default mode, both reference and deadline suggestions are offered. For `expiredTodo` violations, editor suggestions offer replacing the expired date with `YYYY-MM-DD` (`extendDeadline`) or removing the comment cleanly (`removeExpiredTodo`). `eslint --fix` never modifies files automatically.
 
 ## Options
 
-| Option              | Type       | Default                     | Description                                                                                                |
-| ------------------- | ---------- | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `requireReference`  | `boolean`  | omitted (`true` or date)    | Explicitly require a URL, `#123` issue, Jira/Linear ticket key (`PROJ-123`), `(@owner)`, or custom pattern |
-| `requireDate`       | `boolean`  | omitted (ref or `true`)     | Explicitly require a `YYYY-MM-DD` date                                                                     |
-| `dateFormat`        | `string`   | `"YYYY-MM-DD"`              | Expected date format                                                                                       |
-| `checkExpired`      | `boolean`  | `true`                      | Report TODO comments whose `YYYY-MM-DD` deadline is before today (UTC)                                     |
-| `referencePatterns` | `string[]` | `[]`                        | Additional regex strings accepted as tracking references                                                   |
-| `terms`             | `string[]` | `["TODO", "FIXME", "HACK"]` | Keywords to enforce (uppercase markers anywhere, or lowercase leading tags with `:` or `(`)                |
+| Option              | Type                    | Default                     | Description                                                                                                |
+| ------------------- | ----------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `requireReference`  | `boolean`               | omitted (`true` or date)    | Explicitly require a URL, `#123` issue, Jira/Linear ticket key (`PROJ-123`), `(@owner)`, or custom pattern |
+| `requireDate`       | `boolean`               | omitted (ref or `true`)     | Explicitly require a structured `YYYY-MM-DD` deadline                                                      |
+| `dateFormat`        | `string`                | `"YYYY-MM-DD"`              | Expected date format                                                                                       |
+| `checkExpired`      | `boolean`               | `true`                      | Report TODO comments whose structured `YYYY-MM-DD` deadline is before today (UTC)                          |
+| `referencePatterns` | `string[]`              | `[]`                        | Additional regex strings accepted as tracking references                                                   |
+| `terms`             | `string[]`              | `["TODO", "FIXME", "HACK"]` | Keywords to enforce (uppercase markers per `location`, or lowercase leading tags with `:` or `(`)          |
+| `location`          | `"start" \| "anywhere"` | `"start"`                   | Where uppercase `terms` match: `"start"` of a comment line (default) or `"anywhere"` in the comment        |
+| `ignore`            | `string[]`              | `[]`                        | Regex strings for comments to skip even if they contain a matching TODO keyword                            |
 
 ```json
 {
@@ -45,7 +47,9 @@ For `orphanTodo` violations, this rule provides context-aware ESLint editor sugg
         "requireDate": false,
         "checkExpired": true,
         "referencePatterns": ["\\bRFC[0-9]+\\b"],
-        "terms": ["TODO", "FIXME", "HACK"]
+        "terms": ["TODO", "FIXME", "HACK"],
+        "location": "start",
+        "ignore": ["^\\s*TODO\\(generated\\)"]
       }
     ]
   }
