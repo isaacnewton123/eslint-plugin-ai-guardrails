@@ -1,5 +1,8 @@
 import { TSESLint } from '@typescript-eslint/utils';
-import recommended from './configs/recommended';
+import recommended, {
+  RECOMMENDED_RULES,
+  TYPESCRIPT_FILE_GLOBS
+} from './configs/recommended';
 import maxFileLines from './rules/max-file-lines';
 import maxFunctionLines from './rules/max-function-lines';
 import noOrphanTodos from './rules/no-orphan-todos';
@@ -29,28 +32,38 @@ const loadParser = (): TSESLint.Linter.ParserModule | undefined => {
   }
 };
 
-/**
- * Build the flat-config recommended preset.
- * The parser is resolved lazily so that importing the plugin never crashes.
- */
-const buildFlatConfigs = (pluginRef: TSESLint.Linter.Plugin) => ({
-  recommended: {
-    name: 'ai-guardrails/recommended',
-    files: ['**/*.{ts,tsx,mts,cts}'],
-    plugins: {
-      'ai-guardrails': pluginRef
-    },
-    languageOptions: {
-      parser: loadParser()
-    },
-    rules: {
-      'ai-guardrails/max-file-lines': 'warn' as const,
-      'ai-guardrails/max-function-lines': 'warn' as const,
-      'ai-guardrails/no-orphan-todos': 'error' as const,
-      'ai-guardrails/no-ai-obvious-comments': 'warn' as const
-    }
-  }
+const buildRecommendedFlatConfig = (pluginRef: TSESLint.Linter.Plugin) => ({
+  name: 'ai-guardrails/recommended',
+  files: [...TYPESCRIPT_FILE_GLOBS],
+  plugins: {
+    'ai-guardrails': pluginRef
+  },
+  languageOptions: {
+    parser: loadParser()
+  },
+  rules: { ...RECOMMENDED_RULES }
 });
+
+type RecommendedFlatConfig = ReturnType<typeof buildRecommendedFlatConfig>;
+
+/**
+ * Build the flat-config container with a lazy cached getter for `recommended`.
+ * The parser is resolved on first access to `flatConfigs.recommended` so that
+ * importing the plugin does not eagerly load `@typescript-eslint/parser` and
+ * never crashes when the optional peer dependency is absent.
+ */
+const buildFlatConfigs = (pluginRef: TSESLint.Linter.Plugin) => {
+  let cachedRecommended: RecommendedFlatConfig | undefined;
+
+  return {
+    get recommended(): RecommendedFlatConfig {
+      if (!cachedRecommended) {
+        cachedRecommended = buildRecommendedFlatConfig(pluginRef);
+      }
+      return cachedRecommended;
+    }
+  };
+};
 
 type PluginWithMeta = TSESLint.Linter.Plugin & {
   meta: { name: string; version: string };
