@@ -6,9 +6,10 @@ Thank you for helping improve `eslint-plugin-ai-guardrails`. This guide focuses 
 
 ```
 src/
-  index.ts                  # Core plugin entry (exports rules & flatConfigs)
+  index.ts                  # Core plugin entry (exports rules, configs & flatConfigs)
   cli.ts                    # CLI execution script (npx eslint-plugin-ai-guardrails init)
   configs/
+    presets.ts              # Shared TypeScript globs and relaxed/recommended/strict rule presets
     recommended.ts          # Legacy (ESLint v8) recommended preset
   rules/                    # Individual linting rules
     max-file-lines.ts
@@ -16,13 +17,18 @@ src/
     no-orphan-todos.ts
     no-ai-obvious-comments.ts
     utils/
-      source-code.ts        # Shared `resolveSourceCode(context)` helper (ESLint v8/v9 compat)
+      source-code.ts        # Shared `resolveSourceCode(context)` helper (ESLint v8/v9/v10 compat)
   cli/
-    templates.ts            # Framework-specific config generation (Next.js, Vite, etc.)
-    utils.ts                # Project auto-detection logic
-    ai-rules.ts             # Scaffolding logic for .cursorrules / .windsurfrules
-    colors.ts               # ANSI terminal color helpers
+    ai-rules.ts             # Scaffolding for AGENTS.md, CLAUDE.md, .github/copilot-instructions.md, .cursor/rules/ai-guardrails.mdc, .windsurf/rules/ai-guardrails.md, .kiro/steering/ai-guardrails.md
+    colors.ts               # ANSI terminal color helpers (honors NO_COLOR)
+    executor.ts             # Applies planned file, script, dependency, and AI rule changes
     json.ts                 # `JsonPrimitive` / `JsonValue` type aliases
+    options.ts              # CLI argument parsing and usage formatting
+    package-manager.ts      # Ancestor-aware package manager detection (npm, pnpm, yarn, bun)
+    planner.ts              # Framework resolution and non-destructive init plan builder
+    reporter.ts             # Dry-run and execution summary output formatting
+    templates.ts            # Framework-specific config and script templates (Vite, Next.js, Elysia, generic)
+    utils.ts                # Project auto-detection and safe filesystem helpers
 docs/
   decisions/                # Architecture Decision Records (ADRs) — see docs/decisions/README.md
   rules/                    # Individual rule documentation
@@ -34,8 +40,8 @@ tests/                      # Jest test suite
 If you want the `init` command to automatically configure a new framework (e.g., SvelteKit, Express), follow these 3 steps:
 
 1. **Detection**: Update `src/cli/utils.ts` -> `detectProject()` to identify the framework via dependencies or unique files (e.g., `svelte.config.js`).
-2. **Templates**: Open `src/cli/templates.ts` and add a new framework object to `TPLS`. Include the appropriate `eslintConfigMjs` template and the correct `packageScripts` (for linting and building).
-3. **Execution**: In `src/cli.ts`, map the newly detected framework boolean to the template you created in Step 2.
+2. **Templates**: Open `src/cli/templates.ts` and add the new framework to the `Framework` union, `getFrameworkScripts`, and `TPLS` (with its `eslintConfigMjs` template and scripts).
+3. **Planning**: Update `resolveFramework` (and `FRAMEWORK_LABELS` / `EXTRA_DEPS_BY_FRAMEWORK` if needed) in `src/cli/planner.ts` to map the newly detected framework to the `Framework` key added in Step 2.
 
 ## Type-Safety Conventions
 
