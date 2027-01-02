@@ -1,4 +1,4 @@
-# ADR-0010: Live website documentation tracks only the published npm version
+# ADR-0012: Live website documentation tracks only the published npm version
 
 ## Status
 

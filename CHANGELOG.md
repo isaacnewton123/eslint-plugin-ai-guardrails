@@ -21,6 +21,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **`no-ai-obvious-comments` hardening, O(log n) vertical limits & full-file AST pairing (#41)**: Hardened comment heuristics and classification (linear-time commented-out code scanning, rationale/"Why" comment and directive/JSDoc exemptions, `ignorePattern` coverage across width/code/obvious checks), replaced linear docstring scans with O(log n) vertical limit checks, and expanded obvious-comment pairing across full-file AST targets (functions, class methods, nested blocks, control flow, object properties, and JSX elements).
 - **`max-function-lines` expression-body arrows, wrapped names & comment-only skipping (#31, #40)**: Counted multi-line expression-body arrow functions, improved wrapped function name detection, and updated `skipComments` to skip only comment-only lines rather than code lines with trailing inline comments.
 - **Rule heuristics, doc URLs & CLI ergonomics (#25, #40)**: Refined rule heuristics, tightened diagnostic reporting spans, aligned rule documentation URLs, and improved CLI `init` ergonomics.
 - **Performance optimizations (#8)**: Replaced quadratic line counting and AST scanning with O(1) prefix-sum effective-line queries (`src/rules/utils/effective-lines.ts`) and lazy cached AST token traversal (`src/rules/utils/comment-ast.ts`).
@@ -36,7 +37,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 - **Export JSDoc & governance docs (#21, #35, #37)**: Added full export JSDoc coverage with an `eslint-plugin-jsdoc` lint gate, agent instructions, repository governance documentation, and updated README logo link to `ai-guardrails-website`.
 - **Formatting, typecheck & coverage gates (#23)**: Added Prettier and EditorConfig formatting, test suite typechecking, and Jest coverage thresholds in CI.
-- **Docs alignment, ADRs & consistency tests (#24, #39, #42)**: Aligned rule documentation, added Architecture Decision Records (`docs/decisions/`), added `tests/docs-consistency.test.ts`, and added optional website release sync.
+- **Docs alignment, ADRs & consistency tests (#24, #36, #39, #42)**: Aligned rule documentation, added Architecture Decision Records (`docs/decisions/`) with automated ADR index checks, added `tests/docs-consistency.test.ts`, and added optional website release sync.
 - **Release workflow sync guard (#34)**: Restricted website sync dispatch in `.github/workflows/release.yml` to stable releases only.
 - **Dependency updates (#12, #13, #15, #16, #18, #19, #27, #28)**: Updated GitHub Actions (`actions/checkout` v7.0.1, `actions/setup-node` v7.2.0) and devDependencies (`jest`, `@types/jest`, `eslint`, `@arethetypeswrong/cli`, `@typescript-eslint/*`, `ts-jest`, `@types/node`, `globals`, `lint-staged`).
 

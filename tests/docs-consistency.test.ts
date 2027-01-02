@@ -8,7 +8,8 @@ import { RECOMMENDED_RULES } from '../src/configs/presets';
 const REPO_ROOT = path.resolve(__dirname, '..');
 const README_PATH = path.join(REPO_ROOT, 'README.md');
 const RULES_DOCS_DIR = path.join(REPO_ROOT, 'docs', 'rules');
-const DECISIONS_README_PATH = path.join(REPO_ROOT, 'docs', 'decisions', 'README.md');
+const DECISIONS_DIR = path.join(REPO_ROOT, 'docs', 'decisions');
+const DECISIONS_README_PATH = path.join(DECISIONS_DIR, 'README.md');
 
 type RuleName = keyof typeof rules;
 
@@ -204,6 +205,59 @@ const parseRelativeMarkdownLinks = (markdown: string): string[] => {
   return links;
 };
 
+interface AdrIndexRow {
+  number: string;
+  fileName: string;
+  title: string;
+  status: string;
+}
+
+const parseAdrIndexTable = (markdown: string): AdrIndexRow[] => {
+  const sectionMatch = /^## Index\s*\r?\n([\s\S]*?)(?=^## |(?![\s\S]))/mu.exec(markdown);
+  if (!sectionMatch) {
+    throw new Error('Could not find "## Index" section in docs/decisions/README.md');
+  }
+
+  const rows: AdrIndexRow[] = [];
+  for (const line of sectionMatch[1].split(/\r?\n/u)) {
+    const rowMatch = /^\|\s*\[(\d{4})\]\(([^)]+)\)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|/u.exec(
+      line
+    );
+    if (!rowMatch) {
+      continue;
+    }
+    rows.push({
+      number: rowMatch[1].trim(),
+      fileName: rowMatch[2].trim(),
+      title: rowMatch[3].trim(),
+      status: rowMatch[4].trim()
+    });
+  }
+
+  return rows;
+};
+
+const extractAdrStatus = (markdown: string, fileName: string): string => {
+  const sectionMatch = /^## Status\s*\r?\n([\s\S]*?)(?=^## |(?![\s\S]))/mu.exec(markdown);
+  if (!sectionMatch) {
+    throw new Error(`Could not find "## Status" section in ${fileName}`);
+  }
+
+  const firstLine = sectionMatch[1]
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+
+  if (!firstLine) {
+    throw new Error(`Empty "## Status" section in ${fileName}`);
+  }
+
+  return firstLine
+    .replace(/\[([^\]]+)\]\([^)]+\)/gu, '$1')
+    .replace(/\s*\([^)]*\)\s*$/u, '')
+    .trim();
+};
+
 describe('documentation consistency', () => {
   const readmeContent = fs.readFileSync(README_PATH, 'utf8');
 
@@ -350,6 +404,32 @@ describe('documentation consistency', () => {
           expect(slugs.has(fragment)).toBe(true);
         }
       }
+    }
+  });
+
+  it('indexes every numbered ADR file in docs/decisions/README.md with matching status', () => {
+    const indexContent = fs.readFileSync(DECISIONS_README_PATH, 'utf8');
+    const rows = parseAdrIndexTable(indexContent);
+    const adrFiles = fs
+      .readdirSync(DECISIONS_DIR)
+      .filter((entry) => /^\d{4}-.*\.md$/u.test(entry))
+      .sort();
+
+    expect(rows.map((row) => row.fileName).sort()).toEqual(adrFiles);
+
+    for (const row of rows) {
+      expect(row.fileName.startsWith(`${row.number}-`)).toBe(true);
+      const adrPath = path.join(DECISIONS_DIR, row.fileName);
+      expect(fs.existsSync(adrPath)).toBe(true);
+
+      if (row.fileName === '0000-template.md') {
+        expect(row.status).toBe('Template');
+        continue;
+      }
+
+      const adrContent = fs.readFileSync(adrPath, 'utf8');
+      const fileStatus = extractAdrStatus(adrContent, row.fileName);
+      expect(row.status).toBe(fileStatus);
     }
   });
 });
