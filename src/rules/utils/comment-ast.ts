@@ -1,6 +1,9 @@
-import { TSESTree } from '@typescript-eslint/utils';
+import { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 type AstChild = TSESTree.Node | TSESTree.Node[] | string | number | boolean | null | undefined;
+
+const CLOSING_OR_SEPARATOR_PUNCTUATORS = new Set(['}', ')', ']', ';', ',']);
+const classMethodLinesCache = new WeakMap<TSESTree.ClassDeclaration, number[]>();
 
 /** Cached identifier tokens and remaining DFS stack for one AST statement. */
 export interface StatementTokenState {
@@ -58,7 +61,7 @@ const pushChildNodes = (
 };
 
 /** Detects simple update or plus-one assignment expressions on statements. */
-export const isIncrementLikeStatement = (statement: TSESTree.Statement): boolean => {
+export const isIncrementLikeStatement = (statement: TSESTree.Node): boolean => {
   if (statement.type !== 'ExpressionStatement') return false;
   const expression = statement.expression;
   return (
@@ -129,6 +132,35 @@ const unwrapClassDeclaration = (
   return null;
 };
 
+const getClassMethodStartLines = (classDecl: TSESTree.ClassDeclaration): number[] => {
+  const cached = classMethodLinesCache.get(classDecl);
+  if (cached) return cached;
+
+  const methodLines: number[] = [];
+  for (const member of classDecl.body.body) {
+    if (member.type === 'MethodDefinition' && member.loc) {
+      methodLines.push(member.loc.start.line);
+    }
+  }
+  methodLines.sort((a, b) => a - b);
+  classMethodLinesCache.set(classDecl, methodLines);
+  return methodLines;
+};
+
+const findFirstLineGreaterThan = (sortedLines: readonly number[], target: number): number => {
+  let low = 0;
+  let high = sortedLines.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (sortedLines[mid] <= target) {
+      low = mid + 1;
+    } else {
+      high = mid;
+    }
+  }
+  return low < sortedLines.length ? sortedLines[low] : -1;
+};
+
 /** Checks whether a comment block directly precedes a member method. */
 export const isPrecedingClassMethod = (
   prevStatement: TSESTree.ProgramStatement | undefined,
@@ -138,22 +170,61 @@ export const isPrecedingClassMethod = (
   const classDecl = unwrapClassDeclaration(prevStatement);
   if (!classDecl) return false;
 
-  for (const member of classDecl.body.body) {
-    if (member.type !== 'MethodDefinition' || !member.loc) continue;
-    const memberLine = member.loc.start.line;
-    if (memberLine <= blockEndLine) continue;
+  const methodLines = getClassMethodStartLines(classDecl);
+  const nextMethodLine = findFirstLineGreaterThan(methodLines, blockEndLine);
+  if (nextMethodLine === -1) return false;
 
-    let onlyBlank = true;
-    for (let line = blockEndLine + 1; line < memberLine; line++) {
-      if (lines[line - 1]?.trim() !== '') {
-        onlyBlank = false;
-        break;
-      }
+  for (let line = blockEndLine + 1; line < nextMethodLine; line++) {
+    if (lines[line - 1]?.trim() !== '') {
+      return false;
     }
-    if (onlyBlank) return true;
+  }
+  return true;
+};
+
+const advancePastJsxCommentContainer = (
+  sourceCode: TSESLint.SourceCode,
+  token: TSESTree.Token
+): TSESTree.Token | null => {
+  if (token.type !== 'Punctuator' || token.value !== '}') return token;
+  const container = sourceCode.getNodeByRangeIndex(token.range[0]) as TSESTree.Node | null;
+  if (
+    container?.type !== 'JSXExpressionContainer' ||
+    container.expression.type !== 'JSXEmptyExpression'
+  ) {
+    return token;
   }
 
-  return false;
+  let next = sourceCode.getTokenAfter(container, { includeComments: false });
+  while (next && next.type === 'JSXText' && next.value.trim() === '') {
+    next = sourceCode.getTokenAfter(next, { includeComments: false });
+  }
+  return next;
+};
+
+/** Resolves the highest AST node starting at the next token after a comment. */
+export const resolveFollowingTargetNode = (
+  sourceCode: TSESLint.SourceCode,
+  lastComment: TSESTree.Comment
+): TSESTree.Node | undefined => {
+  const rawToken = sourceCode.getTokenAfter(lastComment, { includeComments: false });
+  if (!rawToken) return undefined;
+
+  const token = advancePastJsxCommentContainer(sourceCode, rawToken);
+  if (!token) return undefined;
+  if (token.type === 'Punctuator' && CLOSING_OR_SEPARATOR_PUNCTUATORS.has(token.value)) {
+    return undefined;
+  }
+
+  let node = sourceCode.getNodeByRangeIndex(token.range[0]) as TSESTree.Node | null;
+  if (!node || node.type === 'JSXClosingElement' || node.type === 'JSXClosingFragment') {
+    return undefined;
+  }
+
+  while (node.parent && node.parent.type !== 'Program' && node.parent.range[0] === token.range[0]) {
+    node = node.parent;
+  }
+  return node;
 };
 
 /** Counts overlapping comment words in a statement up to requiredCount. */
@@ -184,7 +255,7 @@ export const countTokenOverlap = (
     const current = state.stack.pop();
     if (!current) continue;
 
-    if (current.type === 'Identifier') {
+    if (current.type === 'Identifier' || current.type === 'JSXIdentifier') {
       const lower = current.name.toLowerCase();
       state.tokens.add(lower);
       if (commentWords.has(lower)) {

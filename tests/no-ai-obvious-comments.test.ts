@@ -1,11 +1,16 @@
 import { performance } from 'node:perf_hooks';
 import { Linter, Rule, RuleTester } from 'eslint';
 import * as tsParser from '@typescript-eslint/parser';
+import { TSESTree } from '@typescript-eslint/utils';
 import rule from '../src/rules/no-ai-obvious-comments';
+import { isPrecedingClassMethod } from '../src/rules/utils/comment-ast';
 
 const ruleTester = new RuleTester({
   languageOptions: {
-    parser: tsParser
+    parser: tsParser,
+    parserOptions: {
+      ecmaFeatures: { jsx: true }
+    }
   }
 });
 
@@ -279,6 +284,105 @@ ruleTester.run('no-ai-obvious-comments', rule as unknown as Rule.RuleModule, {
           checkObviousComments: false
         }
       ]
+    },
+    {
+      // Non-JSDoc method docstring with blank lines before method uses docstring limit
+      code: `
+        class Service {
+          // Line 1
+          // Line 2
+          // Line 3
+          // Line 4
+
+          run() {
+            return true;
+          }
+        }
+        ${generateLines(40)}
+      `
+    },
+    {
+      // Trailing comments before closing braces or JSX closing tags do not pair with outer nodes
+      code: `
+        function f() {
+          doWork();
+          // counter
+        }
+        const counter = 1;
+        const view = (
+          <div>
+            <Header />
+            {/* div */}
+          </div>
+        );
+        ${generateLines(30)}
+      `
+    },
+    {
+      // Formatter, coverage, compiler, and linter directives are exempt across checks
+      code: `
+        // prettier-ignore
+        const a = 1;
+        // v8 ignore next
+        const b = 2;
+        // c8 ignore next
+        const c = 3;
+        // istanbul ignore next
+        const d = 4;
+        // biome-ignore lint/suspicious/noExplicitAny: legacy payload requires any override here
+        const e = 5;
+        // eslint-disable-next-line -- legacy API returns untyped payload requiring long comment explanation
+        const f = 6;
+        // @ts-expect-error legacy type mismatch in upstream dependency declaration file requires suppression
+        const g = 7;
+        /// <reference path="../../../../types/very-long-path-to-ambient-declarations.d.ts" />
+        const value = 1;
+        ${generateLines(60)}
+      `
+    },
+    {
+      // JSDoc blocks with @example code, arrows, ===, and trigger words are exempt from code/obvious checks
+      code: `
+        /**
+         * Set the active user session when status === 'active'.
+         * @example
+         * const session = setUser((id) => id !== '');
+         */
+        export function setUser(id: string) {
+          return id;
+        }
+        ${generateLines(30)}
+      `
+    },
+    {
+      // Inline prose mentioning === or !== is not flagged as commented-out code
+      code: `
+        // Returns true when status === 'active' and count !== 0
+        const isActive = checkStatus();
+        ${generateLines(20)}
+      `
+    },
+    {
+      // Rationale ("Why") comments with trigger words are exempt from obviousComment
+      code: `
+        // Set user to guest because auth middleware is optional in tests
+        const user = 'guest';
+        function reset() {
+          // Increment counter to avoid race conditions with pending retries
+          counter += 1;
+        }
+        ${generateLines(30)}
+      `
+    },
+    {
+      // ignorePattern exempts matching comments from horizontalLimit, commentedOutCode, and obviousComment
+      code: `
+        // @keep const x = 1; this line also intentionally exceeds eighty characters in total length
+        // @keep increment counter
+        counter += 1;
+        ${generateLines(20)}
+      `,
+      options: [{ ignorePattern: '@keep' }]
     }
   ],
   invalid: [
@@ -622,6 +726,240 @@ const z = 3;`,
         { messageId: 'verticalLimitInline', line: 2, endLine: 5 },
         { messageId: 'verticalLimitInline', line: 7, endLine: 10 }
       ]
+    },
+    {
+      // Non-method class property uses inline vertical limit
+      code: `
+        class Config {
+          // 1
+          // 2
+          // 3
+          // 4
+          readonly timeout = 5000;
+        }
+        ${generateLines(40)}
+      `,
+      errors: [{ messageId: 'verticalLimitInline', data: { lines: '4', max: '3' } }]
+    },
+    {
+      // Custom maxDocstringLines lower than maxInlineLines still reports docstring violation
+      code: `
+        class Service {
+          // 1
+          // 2
+          // 3
+          run() {
+            return 1;
+          }
+        }
+        ${generateLines(40)}
+      `,
+      options: [{ maxDocstringLines: 2, maxInlineLines: 5 }],
+      errors: [{ messageId: 'verticalLimitDocstring', data: { lines: '3', max: '2' } }]
+    },
+    {
+      // Obvious comments inside functions, class methods, braceless control flow, and object properties
+      code: `
+        function run(count: number) {
+          // increment count
+          count += 1;
+          if (count > 0)
+            // increase counter
+            counter++;
+        }
+        class Store {
+          // set value
+          setValue(value: number) {
+            const cfg = {
+              // set timeout
+              timeout: value
+            };
+            return cfg;
+          }
+        }
+        ${generateLines(40)}
+      `,
+      errors: [
+        {
+          messageId: 'obviousComment',
+          line: 3,
+          endLine: 3,
+          suggestions: [
+            {
+              messageId: 'removeObviousComment',
+              output: `
+        function run(count: number) {
+          count += 1;
+          if (count > 0)
+            // increase counter
+            counter++;
+        }
+        class Store {
+          // set value
+          setValue(value: number) {
+            const cfg = {
+              // set timeout
+              timeout: value
+            };
+            return cfg;
+          }
+        }
+        ${generateLines(40)}
+      `
+            }
+          ]
+        },
+        {
+          messageId: 'obviousComment',
+          line: 6,
+          endLine: 6,
+          suggestions: [
+            {
+              messageId: 'removeObviousComment',
+              output: `
+        function run(count: number) {
+          // increment count
+          count += 1;
+          if (count > 0)
+            counter++;
+        }
+        class Store {
+          // set value
+          setValue(value: number) {
+            const cfg = {
+              // set timeout
+              timeout: value
+            };
+            return cfg;
+          }
+        }
+        ${generateLines(40)}
+      `
+            }
+          ]
+        },
+        {
+          messageId: 'obviousComment',
+          line: 10,
+          endLine: 10,
+          suggestions: [
+            {
+              messageId: 'removeObviousComment',
+              output: `
+        function run(count: number) {
+          // increment count
+          count += 1;
+          if (count > 0)
+            // increase counter
+            counter++;
+        }
+        class Store {
+          setValue(value: number) {
+            const cfg = {
+              // set timeout
+              timeout: value
+            };
+            return cfg;
+          }
+        }
+        ${generateLines(40)}
+      `
+            }
+          ]
+        },
+        {
+          messageId: 'obviousComment',
+          line: 13,
+          endLine: 13,
+          suggestions: [
+            {
+              messageId: 'removeObviousComment',
+              output: `
+        function run(count: number) {
+          // increment count
+          count += 1;
+          if (count > 0)
+            // increase counter
+            counter++;
+        }
+        class Store {
+          // set value
+          setValue(value: number) {
+            const cfg = {
+              timeout: value
+            };
+            return cfg;
+          }
+        }
+        ${generateLines(40)}
+      `
+            }
+          ]
+        }
+      ]
+    },
+    {
+      // Obvious JSX comment directly preceding a JSX element
+      code: `
+        function App() {
+          return (
+            <div>
+              {/* header */}
+              <Header />
+            </div>
+          );
+        }
+        ${generateLines(30)}
+      `,
+      errors: [
+        {
+          messageId: 'obviousComment',
+          line: 5,
+          endLine: 5,
+          suggestions: [
+            {
+              messageId: 'removeObviousComment',
+              output: `
+        function App() {
+          return (
+            <div>
+              {}
+              <Header />
+            </div>
+          );
+        }
+        ${generateLines(30)}
+      `
+            }
+          ]
+        }
+      ]
+    },
+    {
+      // Multi-line block comment with commented-out code on a later line is still detected
+      code: `
+        /*
+         * Background note about the migration.
+         * const legacyValue = 42;
+         */
+        const ok = true;
+        ${generateLines(30)}
+      `,
+      options: [{ checkVerticalLimits: false }],
+      errors: [
+        {
+          messageId: 'commentedOutCode',
+          suggestions: [
+            {
+              messageId: 'removeCommentedOutCode',
+              output: `
+        const ok = true;
+        ${generateLines(30)}
+      `
+            }
+          ]
+        }
+      ]
     }
   ]
 });
@@ -711,5 +1049,75 @@ describe('no-ai-obvious-comments performance regression', () => {
 
     expect(messages.every((msg) => msg.messageId !== 'obviousComment')).toBe(true);
     expect(elapsedMs).toBeLessThan(1000);
+  });
+
+  it('handles 48KB crafted comments in linear time without ReDoS backtracking', () => {
+    const linter = new Linter({ configType: 'flat' });
+    const config = createFlatConfig('error');
+    const payloads = [
+      `// ${'('.repeat(48000)}`,
+      `// ${'a'.repeat(48000)}`,
+      `// (${' '.repeat(48000)}!`,
+      `// ${'const a: '.repeat(5300)}`,
+      `// ${'const a: '.repeat(5300)} => {}`,
+      `// ${'import { '.repeat(5300)} => {}`,
+      `// ${'('.repeat(48000)} => {}`
+    ];
+
+    for (const payload of payloads) {
+      const start = performance.now();
+      linter.verify(`${payload}\nconst ok = true;\n`, [config], { filename: 'redos.ts' });
+      const elapsedMs = performance.now() - start;
+      expect(elapsedMs).toBeLessThan(100);
+    }
+  });
+
+  it('scales linearly on a 2,000-method class with short and multi-line comments', () => {
+    const linter = new Linter({ configType: 'flat' });
+    const config = createFlatConfig(['warn', { checkDensity: false }]);
+    const methods = Array.from(
+      { length: 2000 },
+      (_, idx) => `  // doc ${idx}\n\n  m${idx}() { return ${idx}; }`
+    ).join('\n');
+    const code = `class HugeService {\n${methods}\n}\n`;
+
+    const start = performance.now();
+    const messages = linter.verify(code, [config], { filename: 'huge-class.ts' });
+    const elapsedMs = performance.now() - start;
+
+    expect(messages.filter((m) => m.messageId === 'verticalLimitInline')).toHaveLength(0);
+    expect(elapsedMs).toBeLessThan(1000);
+  });
+});
+
+describe('isPrecedingClassMethod binary-search behavior', () => {
+  const parseClass = (code: string): TSESTree.ProgramStatement => {
+    const ast = tsParser.parse(code, { loc: true, range: true });
+    return ast.body[0];
+  };
+
+  it('returns true for comments preceding a method with blank lines and false otherwise', () => {
+    const code = [
+      'class Demo {',
+      '  // before prop',
+      '  prop = 1;',
+      '  // before method',
+      '',
+      '  run() {}',
+      '  // trailing',
+      '}'
+    ].join('\n');
+    const lines = code.split('\n');
+    const classStmt = parseClass(code);
+
+    expect(isPrecedingClassMethod(classStmt, 2, lines)).toBe(false);
+    expect(isPrecedingClassMethod(classStmt, 4, lines)).toBe(true);
+    expect(isPrecedingClassMethod(classStmt, 7, lines)).toBe(false);
+  });
+
+  it('returns false for classes with no methods', () => {
+    const code = 'class Empty {\n  // note\n  prop = 1;\n}';
+    const classStmt = parseClass(code);
+    expect(isPrecedingClassMethod(classStmt, 2, code.split('\n'))).toBe(false);
   });
 });
