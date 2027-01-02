@@ -18,6 +18,7 @@ This directory stores Architecture Decision Records (ADRs) for `eslint-plugin-ai
 | [0009](0009-cli-v2-ast-config-merge-and-sync.md)               | CLI v2 AST-based ESLint flat config merging, multi-format scaffolding, and `sync`          | Accepted                         |
 | [0010](0010-eslint-v10-and-core-type-decoupling.md)            | ESLint v10 support and `eslint` core public type decoupling                                | Accepted                         |
 | [0011](0011-ai-tool-detection-marker-merge-and-preset-sync.md) | AI tool auto-detection, marker-delimited merging, and preset threshold sync                | Accepted                         |
+| [0012](0012-website-docs-track-published-npm-version.md)       | Live website documentation tracks only the published npm version                           | Accepted                         |
 
 ## Lifecycle
 

@@ -7,22 +7,26 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.0] - 2027-01-02
+
 ### Added
 
-- **Dev tooling & contributor workflow (#11)**: Upgraded dev tooling to ESLint v9 flat config (`eslint.config.mjs`) with plugin dogfooding on `src/**/*.ts`, added Husky + `lint-staged` pre-commit hooks, expanded `CONTRIBUTING.md`, and added `AGENTS.md`.
-- **CI hardening & Dependabot (#10)**: Pinned GitHub Actions to commit SHAs, tightened workflow permissions and timeouts, and added `.github/dependabot.yml`.
-- **CLI safe mode & flags (#20)**: Added non-destructive safe mode for `init` with `--dry-run`, `--yes`, `--force`, `--skip-ai-rules`, and `--skip-install` flags, backup-on-overwrite support, bug fixes, and aligned documentation.
-- **Strict/relaxed presets & configurable rules (#22)**: Added `strict` and `relaxed` presets (`src/configs/presets.ts`), rule documentation URLs, configurable comment and TODO rule options, and ESLint suggestions.
-- **ESLint v10 support & core type decoupling (#32)**: Decoupled public TypeScript types to `eslint` core and added ESLint v10 compatibility (`peerDependencies.eslint` now supports `^8.0.0 || ^9.0.0 || ^10.0.0`).
-- **AI tool auto-detection & CLI preset flags (#33)**: Added AI assistant auto-detection (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursor/rules/ai-guardrails.mdc`, `.windsurf/rules/ai-guardrails.md`, `.kiro/steering/ai-guardrails.md`), `--ai-tools` and `--preset` CLI flags, and preset-synchronized AI rule thresholds.
+- **Configurable `no-ai-obvious-comments` options & editor suggestions (#22, #25)**: Added 13 configurable options (`maxLineLength`, `maxDensity`, `maxSmallFileDensity`, `smallFileLineThreshold`, `maxDocstringLines`, `maxInlineLines`, `ignoreUrls`, `ignorePattern`, `checkDensity`, `checkLineLength`, `checkVerticalLimits`, `checkCommentedOutCode`, `checkObviousComments`) and opt-in ESLint editor suggestions (`hasSuggestions: true`) for `commentedOutCode` and `obviousComment`.
+- **Enhanced `no-orphan-todos` options, deadlines & editor suggestions (#22, #25, #40)**: Added `checkExpired`, `referencePatterns`, and `terms` options, built-in Jira/Linear ticket key matching (`ENG-412`), improved TODO deadline handling, and opt-in placeholder editor suggestions for `orphanTodo`.
+- **Built-in `relaxed` and `strict` presets (#22, #33)**: Exported `relaxed` and `strict` presets alongside `recommended` on both `configs` (ESLint v8 legacy) and `flatConfigs` (ESLint v9/v10 flat config), plus rule `meta.docs.url` links.
+- **CLI v2: AST config merge, multi-format scaffolding & day-2 `sync` (#20, #33, #42)**: Added non-destructive safe mode (`--yes`/`-y`, `--dry-run`, `--force` with `.bak` backups, `--skip-ai-rules`, `--skip-install`), AI assistant auto-detection (`--ai-tools`, `--preset`), AST-based ESLint flat config merging (`magicast`), multi-format config scaffolding, and day-2 `sync`.
+- **ESLint v10 support & decoupled public types (#32)**: Expanded `peerDependencies.eslint` to `^8.0.0 || ^9.0.0 || ^10.0.0` and decoupled public plugin types to `eslint` core types.
+- **Dev tooling & contributor workflow (#11, #23)**: Upgraded dev tooling to ESLint v9 flat config (`eslint.config.mjs`) with plugin dogfooding on `src/**/*.ts`, added Husky + `lint-staged` pre-commit hooks, Prettier/EditorConfig, test typechecking, Jest coverage gates, expanded `CONTRIBUTING.md`, and added `AGENTS.md`.
+- **CI hardening & Dependabot (#10, #34)**: Pinned GitHub Actions to commit SHAs, tightened workflow permissions and timeouts, gated website sync dispatch to stable releases, and added `.github/dependabot.yml`.
 
 ### Changed
 
+- **`no-ai-obvious-comments` hardening, O(log n) vertical limits & full-file AST pairing (#41)**: Hardened comment heuristics and classification (linear-time commented-out code scanning, rationale/"Why" comment and directive/JSDoc exemptions, `ignorePattern` coverage across width/code/obvious checks), replaced linear docstring scans with O(log n) vertical limit checks, and expanded obvious-comment pairing across full-file AST targets (functions, class methods, nested blocks, control flow, object properties, and JSX elements).
+- **`max-function-lines` expression-body arrows, wrapped names & comment-only skipping (#31, #40)**: Counted multi-line expression-body arrow functions, improved wrapped function name detection, and updated `skipComments` to skip only comment-only lines rather than code lines with trailing inline comments.
+- **Rule heuristics, doc URLs & CLI ergonomics (#25, #40)**: Refined rule heuristics, tightened diagnostic reporting spans, aligned rule documentation URLs, and improved CLI `init` ergonomics.
 - **Performance optimizations (#8)**: Replaced quadratic line counting and AST scanning with O(1) prefix-sum effective-line queries (`src/rules/utils/effective-lines.ts`) and lazy cached AST token traversal (`src/rules/utils/comment-ast.ts`).
-- **Preset constants & lazy parser loading (#7)**: Shared `TYPESCRIPT_FILE_GLOBS` and `RECOMMENDED_RULES` across v8 and v9 presets and lazily cached `@typescript-eslint/parser` resolution on `flatConfigs.recommended`.
+- **Preset constants & lazy parser loading (#7)**: Shared `TYPESCRIPT_FILE_GLOBS` and `RECOMMENDED_RULES` across v8 and v9 presets and lazily cached `@typescript-eslint/parser` resolution on `flatConfigs`.
 - **CLI file I/O hardening (#9)**: Added workspace path confinement, segment-by-segment symlink checks, and `O_NOFOLLOW` guards to CLI filesystem helpers (`src/cli/utils.ts`), backed by dedicated CLI safety and template tests.
-- **Rule heuristics & CLI ergonomics (#25)**: Refined rule heuristics, tightened diagnostic reporting spans, and improved CLI `init` ergonomics.
-- **Function line counting accuracy (#31)**: Updated `max-function-lines` to count expression-body arrow functions and skip only comment-only lines.
 
 ### Fixed
 
@@ -31,12 +35,11 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Internal
 
-- **Dependency updates (#12, #13, #15)**: Updated `actions/checkout` to v7.0.1, `actions/setup-node` to v7.2.0, and `@types/node` to `^26.6.12`.
-- **Export JSDoc & governance docs (#21)**: Added full export JSDoc coverage with an `eslint-plugin-jsdoc` lint gate, agent instructions, and repository governance documentation.
+- **Export JSDoc & governance docs (#21, #35, #37)**: Added full export JSDoc coverage with an `eslint-plugin-jsdoc` lint gate, agent instructions, repository governance documentation, and updated README logo link to `ai-guardrails-website`.
 - **Formatting, typecheck & coverage gates (#23)**: Added Prettier and EditorConfig formatting, test suite typechecking, and Jest coverage thresholds in CI.
-- **Docs alignment, ADRs & consistency tests (#24)**: Aligned rule documentation, added Architecture Decision Records (`docs/decisions/`), added `tests/docs-consistency.test.ts`, and added optional website release sync.
+- **Docs alignment, ADRs & consistency tests (#24, #36, #39, #42)**: Aligned rule documentation, added Architecture Decision Records (`docs/decisions/`) with automated ADR index checks, added `tests/docs-consistency.test.ts`, and added optional website release sync.
 - **Release workflow sync guard (#34)**: Restricted website sync dispatch in `.github/workflows/release.yml` to stable releases only.
-- **Dev-dependency updates (#16, #18, #19, #27, #28)**: Updated `jest` (`30.5.2`), `@types/jest` (`30.0.0`), `eslint` (`10.17.0`), `@arethetypeswrong/cli` (`0.18.6`), `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser`, and `@typescript-eslint/utils` (`8.79.0`), `ts-jest` (`29.4.16`), `globals` (`17.15.1`), and `lint-staged` (`17.7.1`).
+- **Dependency updates (#12, #13, #15, #16, #18, #19, #27, #28)**: Updated GitHub Actions (`actions/checkout` v7.0.1, `actions/setup-node` v7.2.0) and devDependencies (`jest`, `@types/jest`, `eslint`, `@arethetypeswrong/cli`, `@typescript-eslint/*`, `ts-jest`, `@types/node`, `globals`, `lint-staged`).
 
 ## [1.4.0] - 2026-12-03
 
@@ -148,7 +151,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - CLI config template now uses standard flat config array export (compatible with all ESLint v9 versions)
 - Version bumped from 0.1.0 to 1.0.0 for production release
 
-[Unreleased]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.3.0...v1.3.1
