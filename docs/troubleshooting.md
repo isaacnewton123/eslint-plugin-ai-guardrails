@@ -36,7 +36,7 @@ npm install --save-dev @typescript-eslint/parser
 
 **Check 1**: Verify the files match the glob pattern. The recommended config only applies to `**/*.{ts,tsx,mts,cts}`. JavaScript files are excluded by design.
 
-**Check 2**: For ESLint v9 flat config, make sure `eslint.config.mjs`/`eslint.config.js` (not `.eslintrc`) is being used. ESLint v9 ignores `.eslintrc` files.
+**Check 2**: For ESLint v9 / v10 flat config, make sure `eslint.config.mjs`/`eslint.config.js` (not `.eslintrc`) is being used. ESLint v9 and v10 ignore `.eslintrc` files.
 
 **Check 3**: For ESLint v8, make sure you have `"parser": "@typescript-eslint/parser"` in your config.
 
@@ -49,6 +49,7 @@ No — by default, `npx eslint-plugin-ai-guardrails init` (and its `npx ai-guard
 - Existing `vite.config.ts`, `tsconfig*.json`, `eslint.config.{js,mjs}`, legacy `.eslintrc*`, and AI rule files are **preserved** untouched across **Vite**, **Next.js**, **Elysia**, and **Generic** setups.
 - Existing `package.json` script keys are **preserved**; only missing scripts (using your detected package manager and `--max-warnings 0`) are added.
 - For any skipped config files (including an existing generic `eslint.config.js` / `eslint.config.mjs`), the CLI prints copy-paste integration snippets so you can merge changes safely without corrupting existing exports.
+- Active AI assistants are auto-detected from repository markers (`AGENTS.md`, `CLAUDE.md`/`.claude/`, `.github/copilot-instructions.md`/`.github/instructions/`, `.cursor/`, `.windsurf/`, `.kiro/`), defaulting to root `AGENTS.md` when none are found. Shared files are safely merged using managed markers, while existing dedicated files are preserved unless `--force` is passed.
 - Before making any changes, the CLI displays the detected framework and exact files affected and prompts `Proceed? (y/n)`.
 
 Useful flags:
@@ -56,7 +57,10 @@ Useful flags:
 - Preview changes without writing to disk or installing packages: `npx ai-guardrails init --dry-run`
 - Run in CI or non-interactive shells without blocking on stdin: `npx ai-guardrails init --yes` (without `--yes`, non-interactive EOF stdin exits cleanly with usage instructions)
 - Opt into replacing existing configs/scripts/AI rules (automatically creates `.bak` backups first): `npx ai-guardrails init --force`
+- Target specific AI tools (`agents`, `claude`, `copilot`, `cursor`, `windsurf`, `kiro`, or `all`): `npx ai-guardrails init --ai-tools cursor,claude`
+- Select an ESLint and AI guardrails preset (`relaxed`, `recommended`, or `strict`): `npx ai-guardrails init --preset strict`
 - Skip AI rule files or dependency installation: `--skip-ai-rules`, `--skip-install`
+- Show installed CLI version or usage help: `-v`/`--version`, `-h`/`--help`
 
 ---
 
@@ -84,12 +88,12 @@ And gate your build on lint:
 
 ---
 
-## ESLint v9 flat config: "Key 'plugins' is not an array"
+## ESLint v9 / v10 flat config: "Key 'plugins' is not an array"
 
-You may be mixing ESLint v8 config syntax with v9 flat config. In flat config:
+You may be mixing ESLint v8 config syntax with v9 / v10 flat config. In flat config:
 
 - ❌ `plugins: ["ai-guardrails"]` (v8 string array)
-- ✅ `plugins: { "ai-guardrails": aiGuardrails }` (v9 object)
+- ✅ `plugins: { "ai-guardrails": aiGuardrails }` (v9 / v10 object)
 
 Use `aiGuardrails.flatConfigs.recommended` which handles this automatically.
 
@@ -103,7 +107,7 @@ If you see peer dependency warnings like:
 npm warn peer dep missing: eslint@^8.0.0, required by eslint-plugin-ai-guardrails
 ```
 
-This is normal — the plugin supports both ESLint v8 and v9 via a flexible peer dependency range. As long as you have one of the supported versions installed, everything will work.
+This is normal — the plugin supports ESLint v8, v9, and v10 via a flexible peer dependency range. As long as you have one of the supported versions installed, everything will work.
 
 ---
 

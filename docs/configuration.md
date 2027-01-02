@@ -30,22 +30,25 @@ By default, `init` runs in **non-destructive safe mode**:
 - Displays the detected framework and exact files affected before prompting
 - Creates only missing config files and preserves existing `vite.config.ts`, `tsconfig*.json`, `eslint.config.{js,mjs}`, legacy `.eslintrc*`, and AI rule files, printing copy-paste integration snippets for manual merges
 - Adds only missing `package.json` scripts (using your detected package manager and `--max-warnings 0` for `lint`), preserving all existing script keys
-- Installs missing devDependencies and generates AI guardrail instructions for `.windsurf`, `.cursor`, `.agents`, and `.kiro`
+- Installs missing devDependencies, auto-detects active AI assistants (`AGENTS.md`, `CLAUDE.md`/`.claude/`, `.github/copilot-instructions.md`/`.github/instructions/`, `.cursor/`, `.windsurf/`, `.kiro/`), and generates or safely merges preset-synced AI guardrail instructions (defaulting to root `AGENTS.md` when no markers are found)
 
 ### CLI Options
 
-| Flag              | Description                                                                                                |
-| ----------------- | ---------------------------------------------------------------------------------------------------------- |
-| `-y`, `--yes`     | Skip interactive confirmation prompt (for CI/non-interactive shells)                                       |
-| `--dry-run`       | Preview planned changes without modifying files or installing packages                                     |
-| `--force`         | Back up existing target files to `.bak` and overwrite them (also backs up and removes legacy `.eslintrc*`) |
-| `--skip-ai-rules` | Skip generating AI assistant rule files                                                                    |
-| `--skip-install`  | Skip installing missing devDependencies                                                                    |
-| `-h`, `--help`    | Show CLI usage and flag help                                                                               |
+| Flag                | Description                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `-y`, `--yes`       | Skip interactive confirmation prompt (for CI/non-interactive shells)                                                         |
+| `--dry-run`         | Preview planned changes without modifying files or installing packages                                                       |
+| `--force`           | Back up existing target files to `.bak` and overwrite them (also backs up and removes legacy `.eslintrc*`)                   |
+| `--ai-tools <list>` | Target specific AI tools (`agents`, `claude`, `copilot`, `cursor`, `windsurf`, `kiro`, or `all`; auto-detected when omitted) |
+| `--preset <name>`   | ESLint and AI guardrails preset (`relaxed`, `recommended`, or `strict`; default: `recommended`)                              |
+| `--skip-ai-rules`   | Skip detecting and generating AI assistant rule files                                                                        |
+| `--skip-install`    | Skip installing missing devDependencies                                                                                      |
+| `-v`, `--version`   | Show package version                                                                                                         |
+| `-h`, `--help`      | Show CLI usage and flag help                                                                                                 |
 
 ---
 
-## ESLint v9 — Flat Config
+## ESLint v9 / v10 — Flat Config
 
 ### Minimal
 
@@ -142,12 +145,12 @@ module.exports = [aiGuardrails.flatConfigs.recommended];
 
 ### `no-orphan-todos`
 
+By default (when both `requireReference` and `requireDate` are omitted), a TODO comment is valid if it includes **either** a tracking reference (URL, `#123`, Jira/Linear ticket key like `PROJ-123`, owner tag `(@owner)`, or custom `referencePatterns` match) **or** a valid `YYYY-MM-DD` deadline. Uppercase keywords match anywhere in a comment, while lowercase keywords only match as leading comment tags with `:` or `(` (such as `// todo:` or `// hack(...)`).
+
 ```json
 [
   "error",
   {
-    "requireReference": true,
-    "requireDate": false,
     "dateFormat": "YYYY-MM-DD",
     "checkExpired": true,
     "referencePatterns": [],
@@ -156,14 +159,14 @@ module.exports = [aiGuardrails.flatConfigs.recommended];
 ]
 ```
 
-| Option              | Type       | Default                     | Description                                                               |
-| ------------------- | ---------- | --------------------------- | ------------------------------------------------------------------------- |
-| `requireReference`  | `boolean`  | `true`                      | Require a URL, issue (`#123`), ticket key (`PROJ-123`), or custom pattern |
-| `requireDate`       | `boolean`  | `false`                     | Require a date in `YYYY-MM-DD` format                                     |
-| `dateFormat`        | `string`   | `"YYYY-MM-DD"`              | Expected date format                                                      |
-| `checkExpired`      | `boolean`  | `true`                      | Report TODO deadlines that are strictly before today (UTC)                |
-| `referencePatterns` | `string[]` | `[]`                        | Additional regex strings accepted as tracking references                  |
-| `terms`             | `string[]` | `["TODO", "FIXME", "HACK"]` | Case-insensitive comment keywords to enforce                              |
+| Option              | Type       | Default                     | Description                                                                                                |
+| ------------------- | ---------- | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `requireReference`  | `boolean`  | omitted (`true` or date)    | Explicitly require a URL, `#123` issue, Jira/Linear ticket key (`PROJ-123`), `(@owner)`, or custom pattern |
+| `requireDate`       | `boolean`  | omitted (ref or `true`)     | Explicitly require a `YYYY-MM-DD` date                                                                     |
+| `dateFormat`        | `string`   | `"YYYY-MM-DD"`              | Expected date format                                                                                       |
+| `checkExpired`      | `boolean`  | `true`                      | Report TODO deadlines that are strictly before today (UTC)                                                 |
+| `referencePatterns` | `string[]` | `[]`                        | Additional regex strings accepted as tracking references                                                   |
+| `terms`             | `string[]` | `["TODO", "FIXME", "HACK"]` | Keywords to enforce (uppercase markers anywhere, or lowercase leading tags with `:` or `(`)                |
 
 ### `no-ai-obvious-comments`
 
@@ -207,14 +210,14 @@ module.exports = [aiGuardrails.flatConfigs.recommended];
 
 ## Built-In Team Presets
 
-AI Guardrails ships three built-in presets (`relaxed`, `recommended`, and `strict`) for both ESLint v9 flat configs and ESLint v8 legacy configs.
+AI Guardrails ships three built-in presets (`relaxed`, `recommended`, and `strict`) for both ESLint v9 / v10 flat configs and ESLint v8 legacy configs.
 
 ### Relaxed (getting started)
 
 Sets `max-file-lines` to `500` (`warn`), `max-function-lines` to `80` (`warn`), `no-orphan-todos` to `warn`, and `no-ai-obvious-comments` to `warn`.
 
 ```js
-// ESLint v9 (eslint.config.mjs)
+// ESLint v9 / v10 (eslint.config.mjs)
 import aiGuardrails from 'eslint-plugin-ai-guardrails';
 
 export default [aiGuardrails.flatConfigs.relaxed];
@@ -232,7 +235,7 @@ export default [aiGuardrails.flatConfigs.relaxed];
 Balanced defaults (`max-file-lines`: `warn`, `max-function-lines`: `warn`, `no-orphan-todos`: `error`, `no-ai-obvious-comments`: `warn`).
 
 ```js
-// ESLint v9 (eslint.config.mjs)
+// ESLint v9 / v10 (eslint.config.mjs)
 import aiGuardrails from 'eslint-plugin-ai-guardrails';
 
 export default [aiGuardrails.flatConfigs.recommended];
@@ -250,7 +253,7 @@ export default [aiGuardrails.flatConfigs.recommended];
 Sets `max-file-lines` to `200` (`error`), `max-function-lines` to `30` (`error`), `no-orphan-todos` to `error` with `{ requireReference: true, requireDate: true }`, and `no-ai-obvious-comments` to `error`.
 
 ```js
-// ESLint v9 (eslint.config.mjs)
+// ESLint v9 / v10 (eslint.config.mjs)
 import aiGuardrails from 'eslint-plugin-ai-guardrails';
 
 export default [aiGuardrails.flatConfigs.strict];

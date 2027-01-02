@@ -29,8 +29,8 @@ Releases are published automatically via GitHub Actions using **npm Trusted Publ
 Ensure your working tree is clean on `main`, then update `package.json`, `src/index.ts`, and `CHANGELOG.md` together and run the full verification suite:
 
 ```bash
-npm run lint
 npm run clean && npm run build
+npm run lint
 npm run check:version
 npm test
 npx publint
@@ -52,8 +52,8 @@ git tag vX.Y.Z
 git push origin main --follow-tags
 ```
 
-- Tags containing `-` (e.g. `v1.4.0-rc.1`) publish to npm under the `next` dist-tag and create a GitHub Pre-release.
-- Standard `vX.Y.Z` tags publish to `latest` with npm provenance (`--provenance --access public`) and create a GitHub Release using the matching `CHANGELOG.md` section.
+- Tags containing `-` (e.g. `v1.4.0-rc.1`) publish to npm under the `next` dist-tag and create a GitHub Pre-release. Website release sync is skipped for prereleases.
+- Standard `vX.Y.Z` tags publish to `latest` with npm provenance (`--provenance --access public`), create a GitHub Release using the matching `CHANGELOG.md` section, and optionally dispatch a `plugin-released` event to `isaacnewton123/ai-guardrails-website` when the `WEBSITE_SYNC_TOKEN` secret is configured.
 
 ### 3. Approve the `npm-publish` environment in GitHub
 
@@ -72,6 +72,7 @@ Before the first automated release can succeed, the repository owner must comple
    - **Workflow filename**: `release.yml`
    - **Environment name**: `npm-publish`
 3. **After the first successful trusted publish**: On npmjs.com package Settings, disable token-based publishing so only Trusted Publishing (OIDC) can publish new versions.
+4. **Website release sync secret (optional)**: In repository **Settings → Secrets and variables → Actions**, add a `WEBSITE_SYNC_TOKEN` repository secret (a token with repository dispatch permission for `isaacnewton123/ai-guardrails-website`) so `.github/workflows/release.yml` automatically triggers website version sync on stable releases. If unset, the dispatch step logs a notice and is skipped without failing the release.
 
 > **Note:** Until the one-time npmjs.com Trusted Publisher setup above is completed, `.github/workflows/release.yml` will fail at the `publish` step. This is expected.
 

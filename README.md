@@ -10,7 +10,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/isaacnewton123/eslint-plugin-ai-guardrails/ci.yml?branch=main&label=CI&logo=github)](https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/actions/workflows/ci.yml)
 [![license](https://img.shields.io/npm/l/eslint-plugin-ai-guardrails)](./LICENSE)
 [![typescript](https://img.shields.io/badge/built%20with-TypeScript-3178C6)](https://www.typescriptlang.org/)
-[![eslint](https://img.shields.io/badge/ESLint-v8%20%26%20v9-4B32C3)](https://eslint.org/)
+[![eslint](https://img.shields.io/badge/ESLint-v8%20%7C%20v9%20%7C%20v10-4B32C3)](https://eslint.org/)
 [![node](https://img.shields.io/badge/node-%3E%3D18-339933)](https://nodejs.org/)
 [![website](https://img.shields.io/badge/website-eslint--ai--guardrails.vercel.app-blue)](https://eslint-ai-guardrails.vercel.app/)
 [![Sponsor](https://img.shields.io/badge/sponsor-isaacnewton123-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/isaacnewton123)
@@ -40,12 +40,12 @@ These aren't style nitpicks — they're the exact patterns that turn a productiv
 
 ## Compatibility
 
-| Requirement                   | Supported Versions       |
-| ----------------------------- | ------------------------ |
-| **Node.js**                   | `>=18.0.0`               |
-| **ESLint**                    | `v8.x` · `v9.x`          |
-| **TypeScript**                | `>=5.0.0`                |
-| **@typescript-eslint/parser** | `v6.x` · `v7.x` · `v8.x` |
+| Requirement                   | Supported Versions        |
+| ----------------------------- | ------------------------- |
+| **Node.js**                   | `>=18.0.0`                |
+| **ESLint**                    | `v8.x` · `v9.x` · `v10.x` |
+| **TypeScript**                | `>=5.0.0`                 |
+| **@typescript-eslint/parser** | `v6.x` · `v7.x` · `v8.x`  |
 
 > **TypeScript-only** — this plugin applies to `.ts`, `.tsx`, `.mts`, and `.cts` files. If your project isn't using TypeScript, this plugin is not the right fit.
 
@@ -53,9 +53,9 @@ These aren't style nitpicks — they're the exact patterns that turn a productiv
 
 This plugin is integration-tested against these framework configurations:
 
-- ✅ **Vite + React + TypeScript** (ESLint v9 flat config)
-- ✅ **Next.js** (ESLint v9 flat config with `@eslint/js` + `typescript-eslint`)
-- ✅ **NestJS** (ESLint v9 flat config with strict overrides)
+- ✅ **Vite + React + TypeScript** (ESLint v9 / v10 flat config)
+- ✅ **Next.js** (ESLint v9 / v10 flat config with `@eslint/js` + `typescript-eslint`)
+- ✅ **NestJS** (ESLint v9 / v10 flat config with strict overrides)
 - ✅ **Express + TypeScript** (ESLint v8 legacy `.eslintrc`)
 - ✅ **ESM projects** (`"type": "module"` with `eslint.config.mjs`)
 - ✅ **CJS projects** (`require()` with `eslint.config.cjs`)
@@ -121,6 +121,7 @@ By default, `init` runs in **non-destructive safe mode**:
 | `--preset <name>`   | ESLint and AI guardrails preset (`relaxed`, `recommended`, or `strict`; default: `recommended`)           |
 | `--skip-ai-rules`   | Skip detecting and generating AI assistant rule files                                                     |
 | `--skip-install`    | Skip installing missing devDependencies                                                                   |
+| `-v`, `--version`   | Show package version                                                                                      |
 | `-h`, `--help`      | Show CLI usage and flag help                                                                              |
 
 ```bash
@@ -137,7 +138,7 @@ npx ai-guardrails init --yes --skip-ai-rules
 npx ai-guardrails init --force
 ```
 
-### ESLint v9 — Flat Config (recommended)
+### ESLint v9 / v10 — Flat Config (recommended)
 
 ```js
 // eslint.config.mjs
@@ -160,7 +161,7 @@ export default [
 }
 ```
 
-Available presets for both ESLint v9 (`flatConfigs`) and ESLint v8 (`extends`):
+Available presets for both ESLint v9 / v10 (`flatConfigs`) and ESLint v8 (`extends`):
 
 - `relaxed`: softer line limits (`500`/`80`) with all rules at `warn`
 - `recommended`: balanced defaults (`300`/`50`, `no-orphan-todos` as `error`)
@@ -238,8 +239,8 @@ See also:
 git clone https://github.com/isaacnewton123/eslint-plugin-ai-guardrails.git
 cd eslint-plugin-ai-guardrails
 npm install
-npm run lint
 npm run build
+npm run lint
 npm test
 ```
 
@@ -256,7 +257,7 @@ See:
 
 ## Roadmap
 
-- **Phase 1 (Done)**: Core rules (`max-file-lines`, `max-function-lines`, `no-orphan-todos`, `no-ai-obvious-comments`), ESLint v8/v9 support, CLI `init` for Vite/Next.js/Elysia.
+- **Phase 1 (Done)**: Core rules (`max-file-lines`, `max-function-lines`, `no-orphan-todos`, `no-ai-obvious-comments`), ESLint v8/v9/v10 support, CLI `init` for Vite/Next.js/Elysia.
 - **Phase 2 (In Progress)**: CLI Optimization for NestJS, Express, and SvelteKit.
 - **Phase 3 (Future)**: AI Hallucination Guard, Automated CI Bot.
 
