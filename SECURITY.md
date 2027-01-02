@@ -41,7 +41,8 @@ This package ships two distinct development-only surfaces:
 
 ### Interactive `init` CLI (`npx eslint-plugin-ai-guardrails init`)
 
-- Reads and writes project configuration files strictly confined to the workspace root while refusing symbolic links (`src/cli/utils.ts`)
+- Reads project configuration files and performs all CLI writes, `.bak` backups, and file removals strictly confined to the workspace root while refusing symbolic links (`resolveSafePath()` in `src/cli/utils.ts`)
+- Performs a scoped read-only ancestor traversal in `detectPackageManager()` (`src/cli/package-manager.ts`), reading `package.json` (`packageManager` field) and checking lockfile entries (`fs.lstatSync`) in parent directories up to `.git` or the filesystem root so monorepo subpackages detect the root package manager
 - Invokes `ensureDeps` and `runCommand` (`src/cli/utils.ts`), which spawn the detected package manager (`npm`, `pnpm`, `yarn`, or `bun`) via `spawnSync` to install missing devDependencies, performing network requests and package installation steps
 
 The primary security concerns are supply chain integrity (ensuring the published package matches the source repository) and safe local file/command handling in the `init` CLI.

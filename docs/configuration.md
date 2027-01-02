@@ -22,15 +22,19 @@ The fastest way to configure everything:
 npx eslint-plugin-ai-guardrails init
 # or using the short alias:
 npx ai-guardrails init
+# day-2 AI rule syncing without touching scripts or deps:
+npx ai-guardrails sync --preset strict
 ```
 
 By default, `init` runs in **non-destructive safe mode**:
 
-- Detects your framework (**Vite**, **Next.js**, **Elysia** via the `elysia` dependency, or **Generic**) and package manager (`npm`, `pnpm`, `yarn`, or `bun`) automatically
-- Displays the detected framework and exact files affected before prompting
-- Creates only missing config files and preserves existing `vite.config.ts`, `tsconfig*.json`, `eslint.config.{js,mjs}`, legacy `.eslintrc*`, and AI rule files, printing copy-paste integration snippets for manual merges
+- Detects your framework (**Vite**, **Next.js**, **Elysia** via the `elysia` dependency, or **Generic**), package manager (`npm`, `pnpm`, `yarn`, or `bun`), module format, and existing ESLint flat config across all six official filenames (`eslint.config.js`, `eslint.config.mjs`, `eslint.config.cjs`, `eslint.config.ts`, `eslint.config.mts`, `eslint.config.cts`)
+- Displays the detected framework, resolved config format, and exact files affected before prompting
+- Safely **AST-merges** `eslint-plugin-ai-guardrails` into supported existing flat configs (creating a `.bak` backup and preserving user rules and comments), or prints format-matched copy-paste integration snippets when dynamic syntax cannot be safely merged; preserves existing `vite.config.ts`, `tsconfig*.json`, legacy `.eslintrc*`, and custom AI rule files
 - Adds only missing `package.json` scripts (using your detected package manager and `--max-warnings 0` for `lint`), preserving all existing script keys
-- Installs missing devDependencies, auto-detects active AI assistants (`AGENTS.md`, `CLAUDE.md`/`.claude/`, `.github/copilot-instructions.md`/`.github/instructions/`, `.cursor/`, `.windsurf/`, `.kiro/`), and generates or safely merges preset-synced AI guardrail instructions (defaulting to root `AGENTS.md` when no markers are found)
+- Installs missing devDependencies, auto-detects active AI assistants (`AGENTS.md`, `CLAUDE.md`/`.claude/`, `.github/copilot-instructions.md`/`.github/instructions/`, `.cursor/`, `.windsurf/`, `.kiro/`), and generates or safely merges preset-synced AI guardrail instructions using managed markers (defaulting to root `AGENTS.md` when no markers are found)
+
+Use `npx ai-guardrails sync` to update managed AI assistant rule files (e.g., when switching `--preset`) without modifying `package.json` scripts or installing dependencies.
 
 ### CLI Options
 
@@ -206,21 +210,21 @@ By default (when both `requireReference` and `requireDate` are omitted), a TODO 
 ]
 ```
 
-| Option                   | Type      | Default     | Description                                                            |
-| ------------------------ | --------- | ----------- | ---------------------------------------------------------------------- |
-| `maxLineLength`          | `number`  | `80`        | Maximum characters per comment line                                    |
-| `maxDensity`             | `number`  | `20`        | Maximum comment line percentage for normal files                       |
-| `maxSmallFileDensity`    | `number`  | `30`        | Maximum comment line percentage for small files                        |
-| `smallFileLineThreshold` | `number`  | `50`        | Line count below which `maxSmallFileDensity` applies                   |
-| `maxDocstringLines`      | `number`  | `10`        | Maximum consecutive lines for function docstrings                      |
-| `maxInlineLines`         | `number`  | `3`         | Maximum consecutive lines for inline comment blocks                    |
-| `ignoreUrls`             | `boolean` | `true`      | Skip `maxLineLength` checks on comment lines containing URLs           |
-| `ignorePattern`          | `string`  | `undefined` | Optional regex string to skip `maxLineLength` checks on matching lines |
-| `checkDensity`           | `boolean` | `true`      | Enable/disable comment density check                                   |
-| `checkLineLength`        | `boolean` | `true`      | Enable/disable horizontal line length check                            |
-| `checkVerticalLimits`    | `boolean` | `true`      | Enable/disable vertical consecutive comment block limits               |
-| `checkCommentedOutCode`  | `boolean` | `true`      | Enable/disable commented-out code detection                            |
-| `checkObviousComments`   | `boolean` | `true`      | Enable/disable obvious comment detection                               |
+| Option                   | Type      | Default     | Description                                                                                    |
+| ------------------------ | --------- | ----------- | ---------------------------------------------------------------------------------------------- |
+| `maxLineLength`          | `number`  | `80`        | Maximum characters per comment line                                                            |
+| `maxDensity`             | `number`  | `20`        | Maximum comment line percentage for normal files                                               |
+| `maxSmallFileDensity`    | `number`  | `30`        | Maximum comment line percentage for small files                                                |
+| `smallFileLineThreshold` | `number`  | `50`        | Line count below which `maxSmallFileDensity` applies                                           |
+| `maxDocstringLines`      | `number`  | `10`        | Maximum consecutive lines for function docstrings                                              |
+| `maxInlineLines`         | `number`  | `3`         | Maximum consecutive lines for inline comment blocks                                            |
+| `ignoreUrls`             | `boolean` | `true`      | Skip `maxLineLength` checks on comment lines containing URLs                                   |
+| `ignorePattern`          | `string`  | `undefined` | Optional regex string to skip horizontal width, commented-out code, and obvious-comment checks |
+| `checkDensity`           | `boolean` | `true`      | Enable/disable comment density check                                                           |
+| `checkLineLength`        | `boolean` | `true`      | Enable/disable horizontal line length check                                                    |
+| `checkVerticalLimits`    | `boolean` | `true`      | Enable/disable vertical consecutive comment block limits                                       |
+| `checkCommentedOutCode`  | `boolean` | `true`      | Enable/disable commented-out code detection                                                    |
+| `checkObviousComments`   | `boolean` | `true`      | Enable/disable obvious comment detection                                                       |
 
 ---
 

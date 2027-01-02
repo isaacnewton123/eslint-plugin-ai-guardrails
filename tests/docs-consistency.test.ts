@@ -14,7 +14,8 @@ const DOCS_DIR = path.join(REPO_ROOT, 'docs');
 const CONFIGURATION_DOC_PATH = path.join(DOCS_DIR, 'configuration.md');
 const TROUBLESHOOTING_DOC_PATH = path.join(DOCS_DIR, 'troubleshooting.md');
 const RULES_DOCS_DIR = path.join(DOCS_DIR, 'rules');
-const DECISIONS_README_PATH = path.join(DOCS_DIR, 'decisions', 'README.md');
+const DECISIONS_DIR = path.join(DOCS_DIR, 'decisions');
+const DECISIONS_README_PATH = path.join(DECISIONS_DIR, 'README.md');
 
 type RuleName = keyof typeof rules;
 
@@ -207,6 +208,28 @@ const getRuleSchemaOptions = (ruleName: RuleName): string[] => {
     : [];
 };
 
+const extractUsageCommands = (usage: string): string[] => {
+  const lines = usage.split(/\r?\n/u);
+  const commandsIdx = lines.findIndex((line) => line.trim() === 'Commands:');
+  if (commandsIdx === -1) {
+    throw new Error('Could not find "Commands:" section in formatUsage() output');
+  }
+
+  const commands: string[] = [];
+  for (const line of lines.slice(commandsIdx + 1)) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      break;
+    }
+    const commandName = trimmed.split(/\s{2,}/u)[0].trim();
+    if (commandName) {
+      commands.push(commandName);
+    }
+  }
+
+  return Array.from(new Set(commands));
+};
+
 const extractUsageFlags = (usage: string): string[] => {
   const lines = usage.split(/\r?\n/u);
   const optionsIdx = lines.findIndex((line) => line.trim() === 'Options:');
@@ -285,6 +308,59 @@ const parseRelativeMarkdownLinks = (markdown: string): string[] => {
   }
 
   return links;
+};
+
+interface AdrIndexRow {
+  number: string;
+  fileName: string;
+  title: string;
+  status: string;
+}
+
+const parseAdrIndexTable = (markdown: string): AdrIndexRow[] => {
+  const sectionMatch = /^## Index\s*\r?\n([\s\S]*?)(?=^## |(?![\s\S]))/mu.exec(markdown);
+  if (!sectionMatch) {
+    throw new Error('Could not find "## Index" section in docs/decisions/README.md');
+  }
+
+  const rows: AdrIndexRow[] = [];
+  for (const line of sectionMatch[1].split(/\r?\n/u)) {
+    const rowMatch = /^\|\s*\[(\d{4})\]\(([^)]+)\)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|/u.exec(
+      line
+    );
+    if (!rowMatch) {
+      continue;
+    }
+    rows.push({
+      number: rowMatch[1].trim(),
+      fileName: rowMatch[2].trim(),
+      title: rowMatch[3].trim(),
+      status: rowMatch[4].trim()
+    });
+  }
+
+  return rows;
+};
+
+const extractAdrStatus = (markdown: string, fileName: string): string => {
+  const sectionMatch = /^## Status\s*\r?\n([\s\S]*?)(?=^## |(?![\s\S]))/mu.exec(markdown);
+  if (!sectionMatch) {
+    throw new Error(`Could not find "## Status" section in ${fileName}`);
+  }
+
+  const firstLine = sectionMatch[1]
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+
+  if (!firstLine) {
+    throw new Error(`Empty "## Status" section in ${fileName}`);
+  }
+
+  return firstLine
+    .replace(/\[([^\]]+)\]\([^)]+\)/gu, '$1')
+    .replace(/\s*\([^)]*\)\s*$/u, '')
+    .trim();
 };
 
 describe('documentation consistency', () => {
@@ -408,8 +484,18 @@ describe('documentation consistency', () => {
     }
   });
 
-  it('documents every CLI flag from formatUsage() in README.md and docs/configuration.md', () => {
-    const flags = extractUsageFlags(formatUsage());
+  it('documents every CLI command and flag from formatUsage() in README.md and docs/configuration.md', () => {
+    const usage = formatUsage();
+    const commands = extractUsageCommands(usage);
+    expect(commands.length).toBeGreaterThan(0);
+
+    for (const command of commands) {
+      const commandPattern = new RegExp(`ai-guardrails\\s+${escapeRegExp(command)}\\b`, 'u');
+      expect(readmeContent).toMatch(commandPattern);
+      expect(configurationDocContent).toMatch(commandPattern);
+    }
+
+    const flags = extractUsageFlags(usage);
     expect(flags.length).toBeGreaterThan(0);
 
     for (const flag of flags) {
@@ -517,5 +603,31 @@ describe('documentation consistency', () => {
     }
 
     expect(totalLinksChecked).toBeGreaterThan(0);
+  });
+
+  it('indexes every numbered ADR file in docs/decisions/README.md with matching status', () => {
+    const indexContent = fs.readFileSync(DECISIONS_README_PATH, 'utf8');
+    const rows = parseAdrIndexTable(indexContent);
+    const adrFiles = fs
+      .readdirSync(DECISIONS_DIR)
+      .filter((entry) => /^\d{4}-.*\.md$/u.test(entry))
+      .sort();
+
+    expect(rows.map((row) => row.fileName).sort()).toEqual(adrFiles);
+
+    for (const row of rows) {
+      expect(row.fileName.startsWith(`${row.number}-`)).toBe(true);
+      const adrPath = path.join(DECISIONS_DIR, row.fileName);
+      expect(fs.existsSync(adrPath)).toBe(true);
+
+      if (row.fileName === '0000-template.md') {
+        expect(row.status).toBe('Template');
+        continue;
+      }
+
+      const adrContent = fs.readFileSync(adrPath, 'utf8');
+      const fileStatus = extractAdrStatus(adrContent, row.fileName);
+      expect(row.status).toBe(fileStatus);
+    }
   });
 });
