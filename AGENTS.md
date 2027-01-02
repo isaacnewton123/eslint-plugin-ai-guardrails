@@ -67,6 +67,6 @@ npm test
 ### Important Notes
 
 - **Build first**: `npm run build` must run before `npm run lint`, `npm run check:version`, `npx publint --pack npm`, `npx @arethetypeswrong/cli --pack`, and `npm run test:smoke`. `eslint.config.mjs` dogfoods `./dist/index.mjs` on `src/**/*.ts`.
-- **Node version**: CI runs on Node 18, 20, and 22 (`engines.node >= 18.0.0`). `npx @arethetypeswrong/cli --pack` requires Node 20 or newer and is skipped on Node 18 in CI.
+- **Node version**: CI runs on Node 18, 20, and 22 (`engines.node >= 18.0.0`). `npx @arethetypeswrong/cli --pack` and `eslint-plugin-jsdoc` (`jsdoc/require-jsdoc`) require Node 20 or newer and are skipped on Node 18 in CI.
 - **Pre-commit hooks**: `.husky/pre-commit` blocks disallowed artifacts (`test-output.txt`, `bun.lock`, `bun.lockb`, `*.log`, `*.tgz`) and runs `lint-staged` (`eslint --max-warnings 0` on staged `.ts`, `.js`, and `.mjs` files).
 - **Compatibility**: Keep `peerDependencies.eslint` at `^8.0.0 || ^9.0.0`, preserve `src/configs/recommended.ts` and `src/rules/utils/source-code.ts`, and do not weaken or disable `ai-guardrails/*` rules in `src/`.
