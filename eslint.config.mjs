@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import js from '@eslint/js';
 import tseslintPlugin from '@typescript-eslint/eslint-plugin';
 import tseslintParser from '@typescript-eslint/parser';
+import jsdoc from 'eslint-plugin-jsdoc';
 import globals from 'globals';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -53,5 +54,30 @@ export default [
   {
     ...aiGuardrails.flatConfigs.recommended,
     files: ['src/**/*.ts']
+  },
+  {
+    files: ['src/**/*.ts'],
+    plugins: {
+      jsdoc
+    },
+    rules: {
+      'jsdoc/require-jsdoc': [
+        'error',
+        {
+          require: {
+            ArrowFunctionExpression: false,
+            ClassDeclaration: false,
+            ClassExpression: false,
+            FunctionDeclaration: false,
+            FunctionExpression: false,
+            MethodDefinition: false
+          },
+          contexts: [
+            'ExportNamedDeclaration',
+            'ExportDefaultDeclaration'
+          ]
+        }
+      ]
+    }
   }
 ];

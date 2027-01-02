@@ -67,4 +67,5 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
   }
 };
 
+/** ESLint rule limiting effective file length to prevent god files. */
 export default rule;

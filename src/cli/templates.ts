@@ -73,6 +73,7 @@ const createViteCompilerOptions = (options: {
   ...VITE_TSCONFIG_STRICT_OPTIONS,
 });
 
+/** Framework-specific ESLint, tsconfig, and script templates for CLI init. */
 export const TPLS = {
   vite: {
     viteConfigTs: `import { defineConfig } from 'vite'

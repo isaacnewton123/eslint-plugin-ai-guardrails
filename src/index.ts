@@ -8,14 +8,16 @@ import maxFunctionLines from './rules/max-function-lines';
 import noOrphanTodos from './rules/no-orphan-todos';
 import noAiObviousComments from './rules/no-ai-obvious-comments';
 
-const rules = {
+/** All ESLint rule modules provided by eslint-plugin-ai-guardrails. */
+export const rules = {
   'max-file-lines': maxFileLines,
   'max-function-lines': maxFunctionLines,
   'no-orphan-todos': noOrphanTodos,
   'no-ai-obvious-comments': noAiObviousComments
 };
 
-const configs = {
+/** Legacy ESLint v8 configs (extends: "plugin:ai-guardrails/recommended"). */
+export const configs = {
   recommended
 };
 
@@ -85,6 +87,10 @@ const plugin: PluginWithMeta = Object.assign(pluginBase, {
   flatConfigs: buildFlatConfigs(pluginBase)
 });
 
+/**
+ * ESLint plugin for v8 legacy and v9 flat configs with lazy parser loading.
+ */
 export default plugin;
-export { rules, configs };
+
+/** ESLint v9 flat configs with lazy `@typescript-eslint/parser` loading. */
 export const flatConfigs = plugin.flatConfigs;

@@ -59,9 +59,11 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-isaacnewton123. All complaints will be reviewed and investigated promptly
-and fairly.
+reported to the project maintainer via the contact options on their GitHub
+profile ([github.com/isaacnewton123](https://github.com/isaacnewton123)) or
+privately through [GitHub Security Advisories](https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/security/advisories/new)
+for sensitive reports. All complaints will be reviewed and investigated
+promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
 reporter of any incident.

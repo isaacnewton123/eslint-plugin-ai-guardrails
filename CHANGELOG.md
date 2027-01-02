@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Dev tooling & contributor workflow (#11)**: Upgraded dev tooling to ESLint v9 flat config (`eslint.config.mjs`) with plugin dogfooding on `src/**/*.ts`, added Husky + `lint-staged` pre-commit hooks, expanded `CONTRIBUTING.md`, and added `AGENTS.md`.
+- **CI hardening & Dependabot (#10)**: Pinned GitHub Actions to commit SHAs, tightened workflow permissions and timeouts, and added `.github/dependabot.yml`.
+
+### Changed
+
+- **Performance optimizations (#8)**: Replaced quadratic line counting and AST scanning with O(1) prefix-sum effective-line queries (`src/rules/utils/effective-lines.ts`) and lazy cached AST token traversal (`src/rules/utils/comment-ast.ts`).
+- **Preset constants & lazy parser loading (#7)**: Shared `TYPESCRIPT_FILE_GLOBS` and `RECOMMENDED_RULES` across v8 and v9 presets and lazily cached `@typescript-eslint/parser` resolution on `flatConfigs.recommended`.
+- **CLI file I/O hardening (#9)**: Added workspace path confinement, segment-by-segment symlink checks, and `O_NOFOLLOW` guards to CLI filesystem helpers (`src/cli/utils.ts`), backed by dedicated CLI safety and template tests.
+
+### Internal
+
+- **Dependency updates (#12, #13, #15)**: Updated `actions/checkout` to v7.0.1, `actions/setup-node` to v7.2.0, and `@types/node` to `^26.6.12`.
+
 ## [1.4.0] - 2026-12-03
 
 > No rule behavior, defaults, or thresholds changed in this release.
@@ -31,7 +48,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 ### Internal
 
 - **Type-safety refactor**: Eliminated ambiguous `unknown` and `as unknown as` cast annotations across the plugin source. No public API or rule behavior changes.
-  - New `src/cli/json.ts` exports `JsonValue` / `JsonObject` types now used by `PackageJson` and `writeJson()` instead of `unknown`.
+  - New `src/cli/json.ts` exports `JsonPrimitive` / `JsonValue` types now used by `PackageJson` and `writeJson()` instead of `unknown`.
   - New `src/rules/utils/source-code.ts` exports `resolveSourceCode(context)`, replacing the duplicated `(context as unknown as { sourceCode?: TSESLint.SourceCode })` shim in all four rules.
   - `loadParser()` in `src/index.ts` now returns `TSESLint.Linter.ParserModule | undefined` instead of `unknown`; the `as unknown as PluginWithMeta` double-cast on the plugin object was removed via a `PluginBase = Omit<PluginWithMeta, 'flatConfigs'>` intermediate type.
   - `no-ai-obvious-comments` AST walker now uses a typed `AstChild` union and an `isAstNode` type predicate, eliminating the `as TSESTree.Node` casts in the traversal.
@@ -65,6 +82,12 @@ and this project follows [Semantic Versioning](https://semver.org/).
   - **Content Heuristics**: Detects commented-out code snippets and flags redundant explanations that merely repeat the code's token logic.
 - **Max Function Lines Rule**: The `max-function-lines` rule now sets `skipComments` to `true` by default, ensuring comment blocks do not unfairly trigger line-limit violations.
 
+## [1.2.0] - 2026-05-07
+
+### Changed
+
+- Version bump to `1.2.0` for npm release publication.
+
 ## [1.1.0] - 2026-05-07
 
 ### Changed
@@ -73,6 +96,12 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - CLI initializer now skips `tsconfig.json` updates when the file exists but contains invalid JSON, preventing destructive overwrites.
 - Documentation updated to reflect non-destructive `init` behavior and `.mjs` flat-config defaults.
 - Added `.stress-tests/` multi-framework failure harness for validating that guardrail violations break builds as expected.
+
+## [1.0.1] - 2026-05-07
+
+### Changed
+
+- Updated `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, and documentation links for the project website and synced `plugin.meta.version`.
 
 ## [1.0.0] - 2026-05-07
 
@@ -102,3 +131,13 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 - CLI config template now uses standard flat config array export (compatible with all ESLint v9 versions)
 - Version bumped from 0.1.0 to 1.0.0 for production release
+
+[Unreleased]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.3.2...v1.4.0
+[1.3.2]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.3.1...v1.3.2
+[1.3.1]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.3.0...v1.3.1
+[1.3.0]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.0.1...v1.1.0
+[1.0.1]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/releases/tag/v1.0.0

@@ -9,11 +9,13 @@ type AstChild =
   | null
   | undefined;
 
+/** Cached identifier tokens and remaining DFS stack for one AST statement. */
 export interface StatementTokenState {
   tokens: Set<string>;
   stack: TSESTree.Node[];
 }
 
+/** Mapping from ESTree node kinds to traversable child property names. */
 export type VisitorKeysMap = Record<string, readonly string[] | undefined>;
 
 const isAstNode = (value: AstChild): value is TSESTree.Node =>
@@ -22,6 +24,7 @@ const isAstNode = (value: AstChild): value is TSESTree.Node =>
   !Array.isArray(value) &&
   'type' in value;
 
+/** Normalizes arbitrary text into lowercase alphanumeric word tokens. */
 export const extractWords = (input: string): string[] =>
   input
     .toLowerCase()
@@ -64,6 +67,7 @@ const pushChildNodes = (
   }
 };
 
+/** Detects simple update or plus-one assignment expressions on statements. */
 export const isIncrementLikeStatement = (statement: TSESTree.Statement): boolean => {
   if (statement.type !== 'ExpressionStatement') return false;
   const expression = statement.expression;
@@ -76,6 +80,7 @@ export const isIncrementLikeStatement = (statement: TSESTree.Statement): boolean
   );
 };
 
+/** Determines whether an AST node declares or exports a callable body. */
 export const isFunctionNode = (node: TSESTree.Node | null | undefined): boolean => {
   if (!node) return false;
   if (
@@ -97,6 +102,7 @@ export const isFunctionNode = (node: TSESTree.Node | null | undefined): boolean 
   return false;
 };
 
+/** Lazily walks an AST statement to detect overlap with comment words. */
 export const hasTokenOverlap = (
   statement: TSESTree.Node,
   commentWords: Set<string>,

@@ -206,6 +206,8 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
         reportHorizontalAndDensity(lines, commentedLineNumbers, program, context);
 
         const blocks = groupCommentBlocks(allComments, lines);
+        // Only top-level program.body statements are checked so nested inline
+        // explanations inside functions avoid false obvious-comment positives.
         const statements = program.body;
         const visitorKeys = sourceCode.visitorKeys as VisitorKeysMap | undefined;
         const statementTokenCache = new Map<TSESTree.Node, StatementTokenState>();
@@ -221,6 +223,8 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
 
           const nextStatement = stmtIndex < statements.length ? statements[stmtIndex] : undefined;
           const prevStatement = stmtIndex > 0 ? statements[stmtIndex - 1] : undefined;
+          // Skip comments inside a prior statement's span so inner comments
+          // are never misattributed to the next top-level statement.
           const isOutsidePrevStatement =
             !prevStatement?.loc || block.endLine > prevStatement.loc.end.line;
 
@@ -239,4 +243,5 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
   }
 };
 
+/** ESLint rule enforcing comment density, length, and quality standards. */
 export default rule;

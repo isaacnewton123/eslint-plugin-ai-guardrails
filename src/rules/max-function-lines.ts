@@ -125,4 +125,5 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
   }
 };
 
+/** ESLint rule limiting effective body length to prevent oversized helpers. */
 export default rule;

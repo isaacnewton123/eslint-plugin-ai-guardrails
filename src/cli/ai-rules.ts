@@ -43,6 +43,7 @@ const PLATFORMS = [
   }
 ];
 
+/** Writes AI guardrail instruction files for supported IDE rule locations. */
 export const generateAiRules = (cwd: string) => {
   console.log(c.cyan('\n🤖 Configuring AI assistant guardrails...'));
   
