@@ -23,6 +23,7 @@ npx eslint-plugin-ai-guardrails init
 ```
 
 This smart automation CLI will:
+
 - Detect your framework automatically (Vite, Next.js, Elysia, NestJS, etc.)
 - Completely configure your project to match the AI-Guardrails standards, replacing legacy configs where necessary
 - Add strict `lint`, `typecheck`, and `build` scripts to your `package.json`
@@ -40,9 +41,7 @@ This smart automation CLI will:
 // eslint.config.mjs
 import aiGuardrails from 'eslint-plugin-ai-guardrails';
 
-export default [
-  aiGuardrails.flatConfigs.recommended
-];
+export default [aiGuardrails.flatConfigs.recommended];
 ```
 
 ### With `@eslint/js` + `typescript-eslint`
@@ -67,9 +66,7 @@ export default [
 // eslint.config.cjs
 const aiGuardrails = require('eslint-plugin-ai-guardrails');
 
-module.exports = [
-  aiGuardrails.flatConfigs.recommended
-];
+module.exports = [aiGuardrails.flatConfigs.recommended];
 ```
 
 ---
@@ -112,24 +109,32 @@ module.exports = [
 ["warn", { "max": 300, "skipBlankLines": true, "skipComments": false }]
 ```
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `max` | `number` | `300` | Maximum effective lines per file |
-| `skipBlankLines` | `boolean` | `true` | Don't count blank lines |
-| `skipComments` | `boolean` | `false` | Don't count comment lines |
+| Option           | Type      | Default | Description                      |
+| ---------------- | --------- | ------- | -------------------------------- |
+| `max`            | `number`  | `300`   | Maximum effective lines per file |
+| `skipBlankLines` | `boolean` | `true`  | Don't count blank lines          |
+| `skipComments`   | `boolean` | `false` | Don't count comment lines        |
 
 ### `max-function-lines`
 
 ```json
-["warn", { "max": 50, "skipBlankLines": true, "skipComments": true, "skipSingleLine": false }]
+[
+  "warn",
+  {
+    "max": 50,
+    "skipBlankLines": true,
+    "skipComments": true,
+    "skipSingleLine": false
+  }
+]
 ```
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `max` | `number` | `50` | Maximum effective lines per function body |
-| `skipBlankLines` | `boolean` | `true` | Don't count blank lines |
-| `skipComments` | `boolean` | `true` | Don't count comment lines |
-| `skipSingleLine` | `boolean` | `false` | Ignore single-line functions |
+| Option           | Type      | Default | Description                               |
+| ---------------- | --------- | ------- | ----------------------------------------- |
+| `max`            | `number`  | `50`    | Maximum effective lines per function body |
+| `skipBlankLines` | `boolean` | `true`  | Don't count blank lines                   |
+| `skipComments`   | `boolean` | `true`  | Don't count comment lines                 |
+| `skipSingleLine` | `boolean` | `false` | Ignore single-line functions              |
 
 ### `no-orphan-todos`
 
@@ -137,11 +142,11 @@ module.exports = [
 ["error", { "requireReference": true, "requireDate": false, "dateFormat": "YYYY-MM-DD" }]
 ```
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `requireReference` | `boolean` | `true` | Require a URL or issue reference (`#123`) |
-| `requireDate` | `boolean` | `false` | Require a date in `YYYY-MM-DD` format |
-| `dateFormat` | `string` | `"YYYY-MM-DD"` | Expected date format |
+| Option             | Type      | Default        | Description                               |
+| ------------------ | --------- | -------------- | ----------------------------------------- |
+| `requireReference` | `boolean` | `true`         | Require a URL or issue reference (`#123`) |
+| `requireDate`      | `boolean` | `false`        | Require a date in `YYYY-MM-DD` format     |
+| `dateFormat`       | `string`  | `"YYYY-MM-DD"` | Expected date format                      |
 
 ### `no-ai-obvious-comments`
 
@@ -175,10 +180,7 @@ No options. Strictly enforces density constraints (max 20%), horizontal limits (
   "rules": {
     "ai-guardrails/max-file-lines": ["error", { "max": 200 }],
     "ai-guardrails/max-function-lines": ["error", { "max": 30 }],
-    "ai-guardrails/no-orphan-todos": [
-      "error",
-      { "requireReference": true, "requireDate": true }
-    ],
+    "ai-guardrails/no-orphan-todos": ["error", { "requireReference": true, "requireDate": true }],
     "ai-guardrails/no-ai-obvious-comments": "error"
   }
 }

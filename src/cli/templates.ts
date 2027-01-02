@@ -46,7 +46,7 @@ const VITE_TSCONFIG_BUNDLER_OPTIONS = {
   allowImportingTsExtensions: true,
   verbatimModuleSyntax: true,
   moduleDetection: 'force',
-  noEmit: true,
+  noEmit: true
 } as const;
 
 const VITE_TSCONFIG_STRICT_OPTIONS = {
@@ -54,7 +54,7 @@ const VITE_TSCONFIG_STRICT_OPTIONS = {
   noUnusedParameters: true,
   erasableSyntaxOnly: true,
   noFallthroughCasesInSwitch: true,
-  composite: true,
+  composite: true
 } as const;
 
 const createViteCompilerOptions = (options: {
@@ -70,7 +70,7 @@ const createViteCompilerOptions = (options: {
   types: [...options.types],
   ...VITE_TSCONFIG_BUNDLER_OPTIONS,
   ...(options.jsx ? { jsx: options.jsx } : {}),
-  ...VITE_TSCONFIG_STRICT_OPTIONS,
+  ...VITE_TSCONFIG_STRICT_OPTIONS
 });
 
 export const TPLS = {
@@ -96,18 +96,18 @@ export default defineConfig({
 `,
     eslintConfigJs: REACT_TS_ESLINT_CONFIG,
     packageScripts: {
-      dev: "vite",
-      build: "bun run typecheck && bun run lint && vite build",
-      lint: "eslint .",
-      preview: "vite preview",
-      typecheck: "tsc --noEmit"
+      dev: 'vite',
+      build: 'bun run typecheck && bun run lint && vite build',
+      lint: 'eslint .',
+      preview: 'vite preview',
+      typecheck: 'tsc --noEmit'
     },
     tsconfigAppJson: {
       compilerOptions: createViteCompilerOptions({
         tsBuildInfoFile: './node_modules/.tmp/tsconfig.app.tsbuildinfo',
         lib: ['ES2023', 'DOM'],
         types: ['vite/client'],
-        jsx: 'react-jsx',
+        jsx: 'react-jsx'
       }),
       include: ['src']
     },
@@ -115,7 +115,7 @@ export default defineConfig({
       compilerOptions: createViteCompilerOptions({
         tsBuildInfoFile: './node_modules/.tmp/tsconfig.node.tsbuildinfo',
         lib: ['ES2023'],
-        types: ['node'],
+        types: ['node']
       }),
       include: ['vite.config.ts']
     },
@@ -137,12 +137,12 @@ export default defineConfig({
   nextjs: {
     eslintConfigMjs: REACT_TS_ESLINT_CONFIG,
     packageScripts: {
-      dev: "next dev",
-      build: "bun run lint && bun run typecheck && next build",
-      start: "next start",
-      lint: "eslint .",
-      "lint:watch": "bunx nodemon --exec \"eslint .\" --ext ts,tsx",
-      typecheck: "tsc --noEmit"
+      dev: 'next dev',
+      build: 'bun run lint && bun run typecheck && next build',
+      start: 'next start',
+      lint: 'eslint .',
+      'lint:watch': 'bunx nodemon --exec "eslint ." --ext ts,tsx',
+      typecheck: 'tsc --noEmit'
     }
   },
   elysia: {
@@ -156,11 +156,11 @@ export default [
 ]
 `,
     packageScripts: {
-      test: "echo \"Error: no test specified\" && exit 1",
-      dev: "bun run --watch src/index.ts",
-      lint: "eslint . --max-warnings 0",
-      typecheck: "tsc --noEmit",
-      build: "bun run lint && bun run typecheck"
+      test: 'echo "Error: no test specified" && exit 1',
+      dev: 'bun run --watch src/index.ts',
+      lint: 'eslint . --max-warnings 0',
+      typecheck: 'tsc --noEmit',
+      build: 'bun run lint && bun run typecheck'
     }
   },
   generic: {

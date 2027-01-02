@@ -62,7 +62,7 @@ describe('CLI templates', () => {
   it('shares the exact React/TypeScript ESLint flat config between Vite and Next.js', () => {
     expect(TPLS.vite.eslintConfigJs).toBe(TPLS.nextjs.eslintConfigMjs);
     expect(TPLS.vite.eslintConfigJs).toContain('aiGuardrails.flatConfigs.recommended');
-    expect(TPLS.vite.eslintConfigJs).toContain("react-refresh/only-export-components");
+    expect(TPLS.vite.eslintConfigJs).toContain('react-refresh/only-export-components');
   });
 
   it('serializes Vite tsconfig.app.json and tsconfig.node.json with exact key order', () => {
@@ -91,7 +91,7 @@ describe('CLI templates', () => {
       'packageScripts',
       'tsconfigAppJson',
       'tsconfigNodeJson',
-      'tsconfigJson',
+      'tsconfigJson'
     ]);
     expect(Object.keys(TPLS.nextjs)).toEqual(['eslintConfigMjs', 'packageScripts']);
     expect(Object.keys(TPLS.elysia)).toEqual(['eslintConfigMjs', 'packageScripts']);

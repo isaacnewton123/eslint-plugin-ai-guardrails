@@ -1,4 +1,3 @@
-
 # eslint-plugin-ai-guardrails
 
 <p align="center">
@@ -28,12 +27,12 @@ Stop AI-generated code from becoming long-term tech debt. `eslint-plugin-ai-guar
 
 AI coding assistants (Copilot, Cursor, ChatGPT, Claude, etc.) are incredibly productive — but they introduce predictable quality drift:
 
-| Problem | What AI Does | What Guardrails Catches |
-|---------|-------------|------------------------|
-| **God files** | Keeps appending to one file instead of splitting | `max-file-lines` warns when a file exceeds 300 lines |
-| **God functions** | Generates monolithic functions with everything inlined | `max-function-lines` warns when a function exceeds 50 lines |
-| **Orphan TODOs** | Leaves `TODO` / `FIXME` / `HACK` with no tracking | `no-orphan-todos` errors without a link or deadline |
-| **Redundant comments** | Adds massive blocks of unnecessary explanations | `no-ai-obvious-comments` enforces max density (20%), length, and quality |
+| Problem                | What AI Does                                           | What Guardrails Catches                                                  |
+| ---------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------ |
+| **God files**          | Keeps appending to one file instead of splitting       | `max-file-lines` warns when a file exceeds 300 lines                     |
+| **God functions**      | Generates monolithic functions with everything inlined | `max-function-lines` warns when a function exceeds 50 lines              |
+| **Orphan TODOs**       | Leaves `TODO` / `FIXME` / `HACK` with no tracking      | `no-orphan-todos` errors without a link or deadline                      |
+| **Redundant comments** | Adds massive blocks of unnecessary explanations        | `no-ai-obvious-comments` enforces max density (20%), length, and quality |
 
 These aren't style nitpicks — they're the exact patterns that turn a productive AI-assisted sprint into months of refactoring.
 
@@ -41,11 +40,11 @@ These aren't style nitpicks — they're the exact patterns that turn a productiv
 
 ## Compatibility
 
-| Requirement | Supported Versions |
-|------------|-------------------|
-| **Node.js** | `>=18.0.0` |
-| **ESLint** | `v8.x` · `v9.x` |
-| **TypeScript** | `>=5.0.0` |
+| Requirement                   | Supported Versions       |
+| ----------------------------- | ------------------------ |
+| **Node.js**                   | `>=18.0.0`               |
+| **ESLint**                    | `v8.x` · `v9.x`          |
+| **TypeScript**                | `>=5.0.0`                |
 | **@typescript-eslint/parser** | `v6.x` · `v7.x` · `v8.x` |
 
 > **TypeScript-only** — this plugin applies to `.ts`, `.tsx`, `.mts`, and `.cts` files. If your project isn't using TypeScript, this plugin is not the right fit.
@@ -64,14 +63,14 @@ This plugin is integration-tested against these framework configurations:
 
 ### Support Matrix
 
-| Framework | Status | CLI `init` Support |
-|-----------|--------|-------------------|
-| **Elysia** | Native | Full |
-| **Next.js** | Native | Full |
-| **Vite** | Native | Full |
-| **NestJS** | Basic | Partial (In Progress) |
-| **Express** | Basic | Partial (In Progress) |
-| **SvelteKit** | Basic | Partial (In Progress) |
+| Framework     | Status | CLI `init` Support    |
+| ------------- | ------ | --------------------- |
+| **Elysia**    | Native | Full                  |
+| **Next.js**   | Native | Full                  |
+| **Vite**      | Native | Full                  |
+| **NestJS**    | Basic  | Partial (In Progress) |
+| **Express**   | Basic  | Partial (In Progress) |
+| **SvelteKit** | Basic  | Partial (In Progress) |
 
 ---
 
@@ -116,9 +115,7 @@ This smart automation CLI will:
 // eslint.config.mjs
 import aiGuardrails from 'eslint-plugin-ai-guardrails';
 
-export default [
-  aiGuardrails.flatConfigs.recommended
-];
+export default [aiGuardrails.flatConfigs.recommended];
 ```
 
 ### ESLint v8 — Legacy Config
@@ -136,12 +133,12 @@ export default [
 
 ## Rules
 
-| Rule | Default | Type | Description |
-|------|---------|------|-------------|
-| [`max-file-lines`](docs/rules/max-file-lines.md) | `warn` | suggestion | Prevent files from exceeding 300 lines |
-| [`max-function-lines`](docs/rules/max-function-lines.md) | `warn` | suggestion | Prevent functions/methods from exceeding 50 lines |
-| [`no-orphan-todos`](docs/rules/no-orphan-todos.md) | `error` | problem | Require `TODO`/`FIXME`/`HACK` to include a tracking reference |
-| [`no-ai-obvious-comments`](docs/rules/no-ai-obvious-comments.md) | `warn` | suggestion | Enforce strict comment density, length, and quality constraints |
+| Rule                                                             | Default | Type       | Description                                                     |
+| ---------------------------------------------------------------- | ------- | ---------- | --------------------------------------------------------------- |
+| [`max-file-lines`](docs/rules/max-file-lines.md)                 | `warn`  | suggestion | Prevent files from exceeding 300 lines                          |
+| [`max-function-lines`](docs/rules/max-function-lines.md)         | `warn`  | suggestion | Prevent functions/methods from exceeding 50 lines               |
+| [`no-orphan-todos`](docs/rules/no-orphan-todos.md)               | `error` | problem    | Require `TODO`/`FIXME`/`HACK` to include a tracking reference   |
+| [`no-ai-obvious-comments`](docs/rules/no-ai-obvious-comments.md) | `warn`  | suggestion | Enforce strict comment density, length, and quality constraints |
 
 ### Custom Configuration
 
@@ -150,10 +147,7 @@ export default [
   "rules": {
     "ai-guardrails/max-file-lines": ["warn", { "max": 250 }],
     "ai-guardrails/max-function-lines": ["warn", { "max": 40 }],
-    "ai-guardrails/no-orphan-todos": [
-      "error",
-      { "requireReference": true, "requireDate": true }
-    ],
+    "ai-guardrails/no-orphan-todos": ["error", { "requireReference": true, "requireDate": true }],
     "ai-guardrails/no-ai-obvious-comments": "warn"
   }
 }
@@ -176,6 +170,7 @@ Fail the build on any lint warning or error:
 ```
 
 This guarantees:
+
 - Any ESLint warning or error fails the pipeline
 - Any TypeScript error fails the pipeline
 
@@ -194,6 +189,7 @@ Ready-to-copy setup guides for popular frameworks:
 - [Monorepos](docs/integrations.md#monorepo-turborepo--pnpm--npm-workspaces)
 
 See also:
+
 - [Configuration Guide](docs/configuration.md)
 - [Troubleshooting](docs/troubleshooting.md)
 
@@ -211,6 +207,7 @@ npm test
 ```
 
 See:
+
 - [Contributing Guide](CONTRIBUTING.md)
 - [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Changelog](CHANGELOG.md)

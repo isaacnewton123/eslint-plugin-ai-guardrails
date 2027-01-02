@@ -165,10 +165,7 @@ ruleTester.run('max-function-lines', rule as unknown as Rule.RuleModule, {
         }
       `,
       options: [{ max: 4 }],
-      errors: [
-        { messageId: 'tooManyFunctionLines' },
-        { messageId: 'tooManyFunctionLines' }
-      ]
+      errors: [{ messageId: 'tooManyFunctionLines' }, { messageId: 'tooManyFunctionLines' }]
     },
     // Edge case: comments not skipped push over limit
     {
@@ -222,8 +219,7 @@ describe('max-function-lines performance and scaling', () => {
       }
     } as unknown as Linter.FlatConfig;
 
-    const code =
-      Array.from({ length: 8000 }, () => '() => {}; // c').join('\n') + '\n';
+    const code = Array.from({ length: 8000 }, () => '() => {}; // c').join('\n') + '\n';
 
     const start = performance.now();
     const messages = linter.verify(code, [config], {
@@ -257,10 +253,7 @@ describe('max-function-lines performance and scaling', () => {
       }
     } as unknown as Linter.FlatConfig;
 
-    const shortFns = Array.from(
-      { length: 300 },
-      (_, i) => `function s${i}() {\n  return ${i};\n}`
-    );
+    const shortFns = Array.from({ length: 300 }, (_, i) => `function s${i}() {\n  return ${i};\n}`);
     const longFns = Array.from(
       { length: 20 },
       (_, i) =>

@@ -11,14 +11,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distPluginPath = path.join(__dirname, 'dist', 'index.mjs');
 
 if (!fs.existsSync(distPluginPath)) {
-  throw new Error(
-    'dist/index.mjs not found. Run "npm run build" before running "npm run lint".'
-  );
+  throw new Error('dist/index.mjs not found. Run "npm run build" before running "npm run lint".');
 }
 
-const { default: aiGuardrails } = await import(
-  pathToFileURL(distPluginPath).href
-);
+const { default: aiGuardrails } = await import(pathToFileURL(distPluginPath).href);
 
 export default [
   {

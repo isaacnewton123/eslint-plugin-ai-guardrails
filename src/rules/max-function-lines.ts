@@ -25,7 +25,10 @@ const getFunctionName = (node: TSESTree.Node): string => {
     return node.id.name;
   }
 
-  if ((node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') && node.parent) {
+  if (
+    (node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') &&
+    node.parent
+  ) {
     if (node.parent.type === 'VariableDeclarator' && node.parent.id.type === 'Identifier') {
       return node.parent.id.name;
     }
@@ -78,7 +81,10 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
     let lineCounter: EffectiveLineCounter | null = null;
 
     const checkFunction = (
-      node: TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression
+      node:
+        | TSESTree.FunctionDeclaration
+        | TSESTree.FunctionExpression
+        | TSESTree.ArrowFunctionExpression
     ): void => {
       if (node.body.type !== 'BlockStatement' || !node.body.loc) {
         return;

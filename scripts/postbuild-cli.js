@@ -10,9 +10,7 @@ if (!fs.existsSync(cliPath)) {
 const rawContents = fs.readFileSync(cliPath, 'utf8');
 const normalized = rawContents.replace(/\r\n/g, '\n');
 const shebang = '#!/usr/bin/env node\n';
-const nextContents = normalized.startsWith(shebang)
-  ? normalized
-  : `${shebang}${normalized}`;
+const nextContents = normalized.startsWith(shebang) ? normalized : `${shebang}${normalized}`;
 
 if (nextContents !== rawContents) {
   fs.writeFileSync(cliPath, nextContents, 'utf8');

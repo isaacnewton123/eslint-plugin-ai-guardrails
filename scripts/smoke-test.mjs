@@ -133,7 +133,11 @@ function main() {
     runNpm(['pack', '--pack-destination', packDir], repoRoot);
 
     const tgzFiles = fs.readdirSync(packDir).filter((f) => f.endsWith('.tgz'));
-    assert.equal(tgzFiles.length, 1, `Expected 1 .tgz file in ${packDir}, found ${tgzFiles.length}`);
+    assert.equal(
+      tgzFiles.length,
+      1,
+      `Expected 1 .tgz file in ${packDir}, found ${tgzFiles.length}`
+    );
     const tarballPath = path.join(packDir, tgzFiles[0]);
     console.log(`   Packed: ${tgzFiles[0]}`);
 
@@ -181,7 +185,9 @@ function main() {
 
     console.log('3. Running ESLint v9 on oversized TypeScript fixture...');
     assertOversizedWarning(fixtureEslintDir, 'ESLint v9');
-    console.log('   ESLint v9 flat config smoke test passed (ai-guardrails/max-function-lines warning reported).');
+    console.log(
+      '   ESLint v9 flat config smoke test passed (ai-guardrails/max-function-lines warning reported).'
+    );
 
     console.log('4. Setting up ESLint v8 legacy eslintrc fixture and installing tarball...');
     fs.writeFileSync(
@@ -219,7 +225,9 @@ function main() {
 
     console.log('5. Running ESLint v8 on oversized TypeScript fixture...');
     assertOversizedWarning(fixtureEslintV8Dir, 'ESLint v8');
-    console.log('   ESLint v8 legacy config smoke test passed (ai-guardrails/max-function-lines warning reported).');
+    console.log(
+      '   ESLint v8 legacy config smoke test passed (ai-guardrails/max-function-lines warning reported).'
+    );
 
     console.log('6. Installing tarball into clean CLI fixture and testing both bins...');
     fs.writeFileSync(

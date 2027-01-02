@@ -1,8 +1,5 @@
 import { TSESLint } from '@typescript-eslint/utils';
-import recommended, {
-  RECOMMENDED_RULES,
-  TYPESCRIPT_FILE_GLOBS
-} from './configs/recommended';
+import recommended, { RECOMMENDED_RULES, TYPESCRIPT_FILE_GLOBS } from './configs/recommended';
 import maxFileLines from './rules/max-file-lines';
 import maxFunctionLines from './rules/max-function-lines';
 import noOrphanTodos from './rules/no-orphan-todos';

@@ -4,11 +4,11 @@ This project uses [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH
 
 ## Versioning Policy
 
-| Change Type | Version Bump | Examples |
-|------------|-------------|---------|
-| **PATCH** | `x.x.+1` | Bug fixes, docs-only fixes, non-breaking behavior adjustments |
-| **MINOR** | `x.+1.0` | New rules, new options, backward-compatible enhancements |
-| **MAJOR** | `+1.0.0` | Breaking changes to rule behavior, defaults, or public exports |
+| Change Type | Version Bump | Examples                                                       |
+| ----------- | ------------ | -------------------------------------------------------------- |
+| **PATCH**   | `x.x.+1`     | Bug fixes, docs-only fixes, non-breaking behavior adjustments  |
+| **MINOR**   | `x.+1.0`     | New rules, new options, backward-compatible enhancements       |
+| **MAJOR**   | `+1.0.0`     | Breaking changes to rule behavior, defaults, or public exports |
 
 ## Version Sync Requirement
 
@@ -84,6 +84,7 @@ npm pack --dry-run
 ```
 
 Expected output should include:
+
 - `dist/index.js`, `dist/index.d.ts`, `dist/index.mjs`, and `dist/index.d.mts`
 - `dist/rules/*.js` and `dist/rules/*.d.ts`
 - `dist/configs/*.js` and `dist/configs/*.d.ts`
@@ -92,6 +93,7 @@ Expected output should include:
 - `README.md` and `LICENSE`
 
 It should **not** include:
+
 - `src/` (TypeScript source)
 - `tests/`
 - `node_modules/`

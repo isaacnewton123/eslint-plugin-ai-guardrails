@@ -100,11 +100,7 @@ const applyNextSetup = (cwd: string, pkg: PackageJson, pm: PackageManager): void
   console.log(c.green('Patching eslint.config.mjs... Done!'));
 
   updatePackageScripts(cwd, pkg, TPLS.nextjs.packageScripts);
-  ensureDeps(cwd, pkg, pm, [
-    'globals',
-    'eslint-plugin-react-hooks',
-    'eslint-plugin-react-refresh'
-  ]);
+  ensureDeps(cwd, pkg, pm, ['globals', 'eslint-plugin-react-hooks', 'eslint-plugin-react-refresh']);
 };
 
 const applyElysiaSetup = (cwd: string, pkg: PackageJson, pm: PackageManager): void => {
@@ -121,9 +117,7 @@ const applyElysiaSetup = (cwd: string, pkg: PackageJson, pm: PackageManager): vo
 const applyGenericSetup = (cwd: string, pkg: PackageJson, pm: PackageManager): void => {
   console.log(c.cyan('🛠️  Generic/NestJS configuration detected. Applying base templates...'));
 
-  const configPath = fileExists(cwd, 'eslint.config.js')
-    ? 'eslint.config.js'
-    : 'eslint.config.mjs';
+  const configPath = fileExists(cwd, 'eslint.config.js') ? 'eslint.config.js' : 'eslint.config.mjs';
   if (!fileExists(cwd, configPath)) {
     writeText(cwd, configPath, TPLS.elysia.eslintConfigMjs);
   } else {
@@ -143,7 +137,11 @@ const applyGenericSetup = (cwd: string, pkg: PackageJson, pm: PackageManager): v
 
 const runInit = async (cwd: string) => {
   if (!fileExists(cwd, 'package.json')) {
-    console.error(c.red('❌ package.json not found. Please run this command in the root of your Node.js project.'));
+    console.error(
+      c.red(
+        '❌ package.json not found. Please run this command in the root of your Node.js project.'
+      )
+    );
     process.exit(1);
   }
 
@@ -176,13 +174,17 @@ const runInit = async (cwd: string) => {
 
   generateAiRules(cwd);
 
-  console.log(c.magenta(c.bold(`\n✨ Setup Complete! Your project is now AI-safe.\nPowered by @isaacnewton123\n`)));
+  console.log(
+    c.magenta(
+      c.bold(`\n✨ Setup Complete! Your project is now AI-safe.\nPowered by @isaacnewton123\n`)
+    )
+  );
 };
 
 const [, , cmd] = process.argv;
 
 if (cmd === 'init') {
-  runInit(process.cwd()).catch(err => {
+  runInit(process.cwd()).catch((err) => {
     console.error(c.red(err.message));
     process.exit(1);
   });

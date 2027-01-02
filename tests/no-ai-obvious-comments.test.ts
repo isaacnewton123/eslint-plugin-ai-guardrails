@@ -9,10 +9,7 @@ const ruleTester = new RuleTester({
   }
 });
 
-const generateLines = (
-  count: number,
-  content: string = 'const x = 1;'
-): string => {
+const generateLines = (count: number, content: string = 'const x = 1;'): string => {
   return Array(count).fill(content).join('\n');
 };
 
@@ -299,9 +296,7 @@ describe('no-ai-obvious-comments performance regression', () => {
     });
     const elapsedMs = performance.now() - start;
 
-    expect(messages.every((msg) => msg.messageId !== 'obviousComment')).toBe(
-      true
-    );
+    expect(messages.every((msg) => msg.messageId !== 'obviousComment')).toBe(true);
     expect(elapsedMs).toBeLessThan(1000);
   });
 });

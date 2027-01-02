@@ -19,11 +19,11 @@ Scans **all comments** (line and block) for the keywords `TODO`, `FIXME`, or `HA
 
 ## Options
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `requireReference` | `boolean` | `true` | Require a URL or `#123` issue reference |
-| `requireDate` | `boolean` | `false` | Require a `YYYY-MM-DD` date |
-| `dateFormat` | `string` | `"YYYY-MM-DD"` | Expected date format |
+| Option             | Type      | Default        | Description                             |
+| ------------------ | --------- | -------------- | --------------------------------------- |
+| `requireReference` | `boolean` | `true`         | Require a URL or `#123` issue reference |
+| `requireDate`      | `boolean` | `false`        | Require a `YYYY-MM-DD` date             |
+| `dateFormat`       | `string`  | `"YYYY-MM-DD"` | Expected date format                    |
 
 ```json
 {

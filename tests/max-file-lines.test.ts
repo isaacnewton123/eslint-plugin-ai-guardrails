@@ -46,12 +46,7 @@ ruleTester.run('max-file-lines', rule as unknown as Rule.RuleModule, {
   ],
   invalid: [
     {
-      code: [
-        'const a = 1;',
-        'const b = 2;',
-        'const c = 3;',
-        'const d = 4;'
-      ].join('\n'),
+      code: ['const a = 1;', 'const b = 2;', 'const c = 3;', 'const d = 4;'].join('\n'),
       options: [{ max: 3 }],
       errors: [{ messageId: 'tooManyLines' }]
     },

@@ -23,7 +23,9 @@ const isPathInside = (root: string, candidate: string): boolean => {
 };
 
 const assertSafePathSegments = (rootReal: string, relPath: string): void => {
-  const segments = relPath.split(path.sep).filter((segment) => segment.length > 0 && segment !== '.');
+  const segments = relPath
+    .split(path.sep)
+    .filter((segment) => segment.length > 0 && segment !== '.');
   let current = rootReal;
   for (let i = 0; i < segments.length; i += 1) {
     current = path.join(current, segments[i]);
@@ -94,7 +96,9 @@ export const resolveSafePath = (
 };
 
 const ensureSafeParentDir = (rootReal: string, relPath: string): void => {
-  const segments = relPath.split(path.sep).filter((segment) => segment.length > 0 && segment !== '.');
+  const segments = relPath
+    .split(path.sep)
+    .filter((segment) => segment.length > 0 && segment !== '.');
   const dirSegments = segments.slice(0, -1);
   let current = rootReal;
 
@@ -238,7 +242,7 @@ export const detectProject = (cwd: string, pkg: PackageJson): DetectedProject =>
   return {
     isVite: Boolean(deps.vite) || fileExists(cwd, 'vite.config.ts'),
     isNext: Boolean(deps.next),
-    isElysia: Boolean(deps.elysia) || fileExists(cwd, 'bun.lock') || fileExists(cwd, 'bun.lockb'),
+    isElysia: Boolean(deps.elysia) || fileExists(cwd, 'bun.lock') || fileExists(cwd, 'bun.lockb')
   };
 };
 
@@ -267,8 +271,20 @@ const getInstalledDeps = (pkg: PackageJson): Set<string> => {
   return installed;
 };
 
-export const ensureDeps = (cwd: string, pkg: PackageJson, pm: string, additionalDevDeps: string[] = []): void => {
-  const required = ['eslint', 'eslint-plugin-ai-guardrails', '@typescript-eslint/parser', 'typescript', 'typescript-eslint', ...additionalDevDeps];
+export const ensureDeps = (
+  cwd: string,
+  pkg: PackageJson,
+  pm: string,
+  additionalDevDeps: string[] = []
+): void => {
+  const required = [
+    'eslint',
+    'eslint-plugin-ai-guardrails',
+    '@typescript-eslint/parser',
+    'typescript',
+    'typescript-eslint',
+    ...additionalDevDeps
+  ];
   const installed = getInstalledDeps(pkg);
   const missing = required.filter((name) => !installed.has(name));
 

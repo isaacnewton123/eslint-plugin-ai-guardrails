@@ -45,7 +45,7 @@ const PLATFORMS = [
 
 export const generateAiRules = (cwd: string) => {
   console.log(c.cyan('\n🤖 Configuring AI assistant guardrails...'));
-  
+
   for (const platform of PLATFORMS) {
     writeText(cwd, platform.name, platform.content);
     console.log(c.green(`✨ Generated ${platform.name}`));

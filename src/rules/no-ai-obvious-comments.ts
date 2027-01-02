@@ -19,8 +19,17 @@ type MessageIds =
 
 type Options = [];
 
-const TRIGGER_WORDS = ['set', 'assign', 'increase', 'increment', 'decrease', 'decrement', 'counter'];
-const COMMENTED_CODE_REGEX = /(?:const|let|var|function|class|interface|type|import|export)\s+\w+|(?:=>)|(?:===|!==)/i;
+const TRIGGER_WORDS = [
+  'set',
+  'assign',
+  'increase',
+  'increment',
+  'decrease',
+  'decrement',
+  'counter'
+];
+const COMMENTED_CODE_REGEX =
+  /(?:const|let|var|function|class|interface|type|import|export)\s+\w+|(?:=>)|(?:===|!==)/i;
 
 interface CommentBlock {
   comments: TSESTree.Comment[];
@@ -74,7 +83,10 @@ const reportHorizontalAndDensity = (
     const lineStr = lines[lineNum - 1];
     if (lineStr.length > 80) {
       context.report({
-        loc: { start: { line: lineNum, column: 0 }, end: { line: lineNum, column: lineStr.length } },
+        loc: {
+          start: { line: lineNum, column: 0 },
+          end: { line: lineNum, column: lineStr.length }
+        },
         messageId: 'horizontalLimit'
       });
     }
@@ -85,11 +97,19 @@ const reportHorizontalAndDensity = (
   const densityThreshold = totalLines < 50 ? 30 : 20;
 
   if (density > densityThreshold) {
-    context.report({ node: program, messageId: 'densityLimit', data: { percent: density.toFixed(1) } });
+    context.report({
+      node: program,
+      messageId: 'densityLimit',
+      data: { percent: density.toFixed(1) }
+    });
   }
 };
 
-const hasOnlyWhitespaceBetween = (lines: string[], startExclusive: number, endExclusive: number): boolean => {
+const hasOnlyWhitespaceBetween = (
+  lines: string[],
+  startExclusive: number,
+  endExclusive: number
+): boolean => {
   for (let i = startExclusive + 1; i < endExclusive; i++) {
     if (lines[i - 1].trim() !== '') return false;
   }
@@ -132,9 +152,17 @@ const reportVerticalLimit = (
   const isDocstring = isOutsidePrevStatement && isFunctionNode(nextStatement);
 
   if (isDocstring && blockLineCount > 10) {
-    context.report({ loc: block.loc, messageId: 'verticalLimitDocstring', data: { lines: blockLineCount } });
+    context.report({
+      loc: block.loc,
+      messageId: 'verticalLimitDocstring',
+      data: { lines: blockLineCount }
+    });
   } else if (!isDocstring && blockLineCount > 3) {
-    context.report({ loc: block.loc, messageId: 'verticalLimitInline', data: { lines: blockLineCount } });
+    context.report({
+      loc: block.loc,
+      messageId: 'verticalLimitInline',
+      data: { lines: blockLineCount }
+    });
   }
 };
 
@@ -184,12 +212,17 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
     },
     schema: [],
     messages: {
-      densityLimit: 'Comment density exceeds the allowed limit ({{percent}}%). Code should be self-documenting.',
+      densityLimit:
+        'Comment density exceeds the allowed limit ({{percent}}%). Code should be self-documenting.',
       horizontalLimit: 'Comment line exceeds 80 characters. Please wrap the text.',
-      verticalLimitDocstring: 'Too many consecutive comment lines for a docstring (found {{lines}}, max 10). Please move extensive explanations to external documentation or link the code.',
-      verticalLimitInline: 'Too many consecutive comment lines for inline logic (found {{lines}}, max 3). Please move extensive explanations to external documentation or link the code.',
-      commentedOutCode: 'Commented-out code detected. Please use Version Control (Git) to track historical code and remove this.',
-      obviousComment: 'Comment repeats the code\'s function. Prioritize explaining "Why" instead of "What", or remove it.'
+      verticalLimitDocstring:
+        'Too many consecutive comment lines for a docstring (found {{lines}}, max 10). Please move extensive explanations to external documentation or link the code.',
+      verticalLimitInline:
+        'Too many consecutive comment lines for inline logic (found {{lines}}, max 3). Please move extensive explanations to external documentation or link the code.',
+      commentedOutCode:
+        'Commented-out code detected. Please use Version Control (Git) to track historical code and remove this.',
+      obviousComment:
+        'Comment repeats the code\'s function. Prioritize explaining "Why" instead of "What", or remove it.'
     }
   },
   defaultOptions: [],
