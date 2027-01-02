@@ -1,4 +1,4 @@
-import type { TSESLint } from '@typescript-eslint/utils';
+import type { Linter } from 'eslint';
 
 /** Glob patterns matching TypeScript source files targeted by presets. */
 export const TYPESCRIPT_FILE_GLOBS: readonly string[] = ['**/*.{ts,tsx,mts,cts}'];
@@ -9,7 +9,7 @@ export const RELAXED_RULES = {
   'ai-guardrails/max-function-lines': ['warn', { max: 80 }],
   'ai-guardrails/no-orphan-todos': 'warn',
   'ai-guardrails/no-ai-obvious-comments': 'warn'
-} as const satisfies TSESLint.Linter.RulesRecord;
+} satisfies Linter.RulesRecord;
 
 /** Default severity levels for all rules in the recommended preset. */
 export const RECOMMENDED_RULES = {
@@ -17,7 +17,7 @@ export const RECOMMENDED_RULES = {
   'ai-guardrails/max-function-lines': 'warn',
   'ai-guardrails/no-orphan-todos': 'error',
   'ai-guardrails/no-ai-obvious-comments': 'warn'
-} as const satisfies TSESLint.Linter.RulesRecord;
+} satisfies Linter.RulesRecord;
 
 /** Strict preset enforcing tighter limits, dated TODOs, and error levels. */
 export const STRICT_RULES = {
@@ -25,7 +25,7 @@ export const STRICT_RULES = {
   'ai-guardrails/max-function-lines': ['error', { max: 30 }],
   'ai-guardrails/no-orphan-todos': ['error', { requireReference: true, requireDate: true }],
   'ai-guardrails/no-ai-obvious-comments': 'error'
-} as const satisfies TSESLint.Linter.RulesRecord;
+} satisfies Linter.RulesRecord;
 
 const cloneValue = (value: unknown): unknown => {
   if (Array.isArray(value)) {
@@ -42,16 +42,16 @@ const cloneValue = (value: unknown): unknown => {
 };
 
 /** Deep-clones a preset rules record so consumers cannot mutate defaults. */
-export const cloneRules = (rules: TSESLint.Linter.RulesRecord): TSESLint.Linter.RulesRecord => {
-  const cloned: TSESLint.Linter.RulesRecord = {};
+export const cloneRules = (rules: Linter.RulesRecord): Linter.RulesRecord => {
+  const cloned: Linter.RulesRecord = {};
   for (const [ruleName, ruleEntry] of Object.entries(rules)) {
-    cloned[ruleName] = cloneValue(ruleEntry) as TSESLint.Linter.RuleEntry;
+    cloned[ruleName] = cloneValue(ruleEntry) as Linter.RuleEntry;
   }
   return cloned;
 };
 
 /** Builds an ESLint v8 legacy config object targeting TypeScript files. */
-export const createLegacyConfig = (rules: TSESLint.Linter.RulesRecord): TSESLint.Linter.Config => ({
+export const createLegacyConfig = (rules: Linter.RulesRecord): Linter.LegacyConfig => ({
   plugins: ['ai-guardrails'],
   overrides: [
     {
