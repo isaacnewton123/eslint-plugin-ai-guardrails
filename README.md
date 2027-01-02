@@ -108,22 +108,27 @@ By default, `init` runs in **non-destructive safe mode**:
 2. Shows a plan of the detected framework and exact files affected before prompting.
 3. Creates only missing configuration files and **preserves existing** `vite.config.ts`, `tsconfig*.json`, `eslint.config.{js,mjs}`, legacy `.eslintrc*`, and AI rule files — printing copy-paste integration snippets for manual merges.
 4. Adds missing `lint` (with `--max-warnings 0`), `typecheck`, and `build` scripts matching your package manager while **preserving existing `package.json` script keys**.
-5. Installs missing devDependencies and generates AI guardrail instructions for `.windsurf`, `.cursor`, `.agents`, and `.kiro` (when missing).
+5. Installs missing devDependencies, auto-detects active AI assistants (`AGENTS.md`, `CLAUDE.md`/`.claude/`, `.github/copilot-instructions.md`/`.github/instructions/`, `.cursor/`, `.windsurf/`, `.kiro/`), and generates or safely merges preset-synced AI guardrail instructions (defaulting to root `AGENTS.md` when no markers are found).
 
 #### CLI flags
 
-| Flag              | Description                                                                                           |
-| ----------------- | ----------------------------------------------------------------------------------------------------- |
-| `-y`, `--yes`     | Skip the interactive confirmation prompt (required for non-interactive shells/CI)                     |
-| `--dry-run`       | Preview all planned creations, skips, backups, script changes, and installs without touching disk     |
-| `--force`         | Overwrite existing configs, scripts, legacy `.eslintrc*`, and AI rules (creates `.bak` backups first) |
-| `--skip-ai-rules` | Skip generating AI assistant rule files                                                               |
-| `--skip-install`  | Skip installing missing devDependencies                                                               |
-| `-h`, `--help`    | Show CLI usage and flag help                                                                          |
+| Flag                | Description                                                                                               |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| `-y`, `--yes`       | Skip the interactive confirmation prompt (required for non-interactive shells/CI)                         |
+| `--dry-run`         | Preview all planned creations, merges, skips, backups, script changes, and installs without touching disk |
+| `--force`           | Overwrite existing configs, scripts, legacy `.eslintrc*`, and dedicated AI rules (creates `.bak` backups) |
+| `--ai-tools <list>` | Target specific AI tools (`agents`, `claude`, `copilot`, `cursor`, `windsurf`, `kiro`, or `all`)          |
+| `--preset <name>`   | ESLint and AI guardrails preset (`relaxed`, `recommended`, or `strict`; default: `recommended`)           |
+| `--skip-ai-rules`   | Skip detecting and generating AI assistant rule files                                                     |
+| `--skip-install`    | Skip installing missing devDependencies                                                                   |
+| `-h`, `--help`      | Show CLI usage and flag help                                                                              |
 
 ```bash
 # Preview planned changes without modifying files
 npx ai-guardrails init --dry-run
+
+# Configure specific AI tools with the strict preset
+npx ai-guardrails init --ai-tools cursor,claude,agents --preset strict
 
 # Run unattended in CI or scripts
 npx ai-guardrails init --yes --skip-ai-rules

@@ -1,4 +1,4 @@
-import { generateAiRules } from './ai-rules';
+import { applyAiRuleActions } from './ai-rules';
 import { c } from './colors';
 import type { CliOptions } from './options';
 import type { FileAction, InitPlan } from './planner';
@@ -86,7 +86,7 @@ export const executeInitPlan = (
   applyScriptActions(cwd, pkg, plan);
 
   if (!options.skipAiRules) {
-    generateAiRules(cwd, { force: options.force, platforms: options.aiRules });
+    applyAiRuleActions(cwd, plan.aiRules);
   } else {
     console.log(c.cyan('⏭️  Skipping AI assistant rules (--skip-ai-rules)'));
   }

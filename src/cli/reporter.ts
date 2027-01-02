@@ -8,10 +8,13 @@ const logFileActions = (label: string, actions: FileAction[]): void => {
   for (const item of actions) {
     if (item.action === 'create') {
       console.log(c.green(`  + create ${item.path}`));
+    } else if (item.action === 'merge') {
+      console.log(c.yellow(`  ~ merge ${item.path} (backup: ${item.backupPath})`));
     } else if (item.action === 'overwrite') {
       console.log(c.yellow(`  ~ overwrite ${item.path} (backup: ${item.backupPath})`));
     } else {
-      console.log(c.cyan(`  - skip ${item.path} (exists; preserved)`));
+      const reason = item.skipReason ?? 'exists; preserved';
+      console.log(c.cyan(`  - skip ${item.path} (${reason})`));
     }
   }
 };
@@ -60,6 +63,7 @@ export const printPlanSummary = (plan: InitPlan, options: CliOptions): void => {
   const mode = options.dryRun ? 'dry-run' : options.force ? 'force' : 'safe (non-destructive)';
   console.log(c.cyan(`Detected framework: ${plan.frameworkLabel}`));
   console.log(c.cyan(`Detected package manager: ${plan.packageManager}`));
+  console.log(c.cyan(`Preset: ${plan.preset}`));
   console.log(c.cyan(`Mode: ${mode}\n`));
 
   logFileActions('Config files:', plan.files);
@@ -71,6 +75,13 @@ export const printPlanSummary = (plan: InitPlan, options: CliOptions): void => {
     console.log(c.cyan('  - skip AI rule files (--skip-ai-rules)'));
   } else {
     logFileActions('AI assistant rules:', plan.aiRules);
+    if (plan.aiToolsSource === 'fallback') {
+      console.log(
+        c.cyan(
+          '  (No AI tool markers detected; defaulting to AGENTS.md. Use --ai-tools <list> to opt into claude, copilot, cursor, windsurf, kiro, or all.)'
+        )
+      );
+    }
   }
 
   logDepsAction(plan, options);

@@ -1,3 +1,4 @@
+import type { PresetName } from '../configs/presets';
 import type { PackageManager } from './utils';
 
 /** Supported project frameworks with tailored ESLint and script templates. */
@@ -260,3 +261,20 @@ export default [
 `
   }
 };
+
+const applyPresetToTemplate = (template: string, preset: PresetName): string =>
+  template.replace(/aiGuardrails\.flatConfigs\.recommended/g, `aiGuardrails.flatConfigs.${preset}`);
+
+/** Returns the framework ESLint flat config template for a preset. */
+export const getFrameworkEslintConfig = (
+  framework: Framework,
+  preset: PresetName = 'recommended'
+): string => {
+  if (framework === 'vite') return applyPresetToTemplate(TPLS.vite.eslintConfigJs, preset);
+  if (framework === 'nextjs') return applyPresetToTemplate(TPLS.nextjs.eslintConfigMjs, preset);
+  return applyPresetToTemplate(TPLS.elysia.eslintConfigMjs, preset);
+};
+
+/** Returns the manual generic ESLint flat config snippet for a preset. */
+export const getGenericEslintSnippet = (preset: PresetName = 'recommended'): string =>
+  applyPresetToTemplate(TPLS.generic.eslintConfigSnippet, preset);

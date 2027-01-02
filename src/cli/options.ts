@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
-import { type AiRulePlatformId, VALID_AI_RULE_PLATFORMS } from './ai-rules';
+import { type PresetName, VALID_PRESETS } from '../configs/presets';
+import { type AiToolId, VALID_AI_TOOLS } from './ai-rules';
 
 /** Parsed boolean flags supported by the `ai-guardrails` CLI. */
 export type CliOptions = {
@@ -10,7 +11,8 @@ export type CliOptions = {
   skipInstall: boolean;
   help: boolean;
   version: boolean;
-  aiRules?: AiRulePlatformId[];
+  preset: PresetName;
+  aiTools?: AiToolId[];
 };
 
 /** Result of parsing CLI argv into a command, flags, and optional error. */
@@ -28,7 +30,8 @@ export const DEFAULT_CLI_OPTIONS: CliOptions = {
   skipAiRules: false,
   skipInstall: false,
   help: false,
-  version: false
+  version: false,
+  preset: 'recommended'
 };
 
 /** Formats the CLI help and usage banner text. */
@@ -41,23 +44,27 @@ export const formatUsage = (): string =>
     'Options:',
     '  -y, --yes                  Skip interactive confirmation prompt',
     '      --dry-run              Preview planned changes without modifying files or installing packages',
-    '      --force                Overwrite existing configs, scripts, and AI rules (creates .bak backups)',
-    '      --ai-rules <platforms> Generate AI rules only for comma-separated targets (windsurf,cursor,agents,kiro)',
-    '      --skip-ai-rules        Skip generating AI assistant rule files',
+    '      --force                Overwrite existing configs, scripts, and dedicated AI rules (creates .bak backups)',
+    `      --ai-tools <list>      Target AI assistants (${VALID_AI_TOOLS.join(',')},all; auto-detected when omitted)`,
+    `      --preset <name>        ESLint & AI rules preset (${VALID_PRESETS.join(', ')}; default: recommended)`,
+    '      --skip-ai-rules        Skip detecting and generating AI assistant rule files',
     '      --skip-install         Skip installing missing devDependencies',
     '  -v, --version              Show package version',
     '  -h, --help                 Show this help message'
   ].join('\n');
 
-const VALID_PLATFORM_SET = new Set<string>(VALID_AI_RULE_PLATFORMS);
+const VALID_TOOL_SET = new Set<string>(VALID_AI_TOOLS);
+const VALID_PRESET_SET = new Set<string>(VALID_PRESETS);
 
-const parseAiRulesFilter = (
-  raw: string | undefined
-): { platforms?: AiRulePlatformId[]; error?: string } => {
+const parseAiToolsList = (
+  raw: string | undefined,
+  flagName: string
+): { tools?: AiToolId[]; error?: string } => {
   if (raw === undefined) {
     return {};
   }
 
+  const validChoices = [...VALID_AI_TOOLS, 'all'].join(', ');
   const tokens = raw
     .split(',')
     .map((part) => part.trim().toLowerCase())
@@ -65,25 +72,60 @@ const parseAiRulesFilter = (
 
   if (tokens.length === 0) {
     return {
-      error: `Invalid --ai-rules value "${raw}". Valid targets: ${VALID_AI_RULE_PLATFORMS.join(', ')}`
+      error: `Invalid ${flagName} value "${raw}". Valid choices: ${validChoices}`
     };
   }
 
-  const invalid = tokens.filter((token) => !VALID_PLATFORM_SET.has(token));
+  const invalid = tokens.filter((token) => token !== 'all' && !VALID_TOOL_SET.has(token));
   if (invalid.length > 0) {
     return {
-      error: `Invalid --ai-rules target(s): ${invalid.join(', ')}. Valid targets: ${VALID_AI_RULE_PLATFORMS.join(', ')}`
+      error: `Invalid ${flagName} target(s): ${invalid.join(', ')}. Valid choices: ${validChoices}`
     };
   }
 
-  return { platforms: Array.from(new Set(tokens)) as AiRulePlatformId[] };
+  if (tokens.includes('all')) {
+    return { tools: [...VALID_AI_TOOLS] };
+  }
+
+  return { tools: Array.from(new Set(tokens)) as AiToolId[] };
+};
+
+const parsePreset = (raw: string | undefined): { preset: PresetName; error?: string } => {
+  if (raw === undefined) {
+    return { preset: 'recommended' };
+  }
+
+  const normalized = raw.trim().toLowerCase();
+  if (!VALID_PRESET_SET.has(normalized)) {
+    return {
+      preset: 'recommended',
+      error: `Invalid --preset value "${raw}". Valid choices: ${VALID_PRESETS.join(', ')}`
+    };
+  }
+
+  return { preset: normalized as PresetName };
+};
+
+const resolveAiToolsOption = (
+  aiToolsRaw: string | undefined,
+  aiRulesRaw: string | undefined
+): { tools?: AiToolId[]; error?: string } => {
+  if (aiToolsRaw !== undefined && aiRulesRaw !== undefined) {
+    return { error: 'Cannot specify both --ai-tools and --ai-rules. Use --ai-tools.' };
+  }
+  if (aiToolsRaw !== undefined) {
+    return parseAiToolsList(aiToolsRaw, '--ai-tools');
+  }
+  return parseAiToolsList(aiRulesRaw, '--ai-rules');
 };
 
 const PARSE_ARGS_OPTIONS = {
   yes: { type: 'boolean', short: 'y', default: false },
   'dry-run': { type: 'boolean', default: false },
   force: { type: 'boolean', default: false },
+  'ai-tools': { type: 'string' },
   'ai-rules': { type: 'string' },
+  preset: { type: 'string' },
   'skip-ai-rules': { type: 'boolean', default: false },
   'skip-install': { type: 'boolean', default: false },
   version: { type: 'boolean', short: 'v', default: false },
@@ -108,13 +150,14 @@ export const parseCliArgs = (argv: string[]): ParsedCliArgs => {
       };
     }
 
-    const aiRulesResult = parseAiRulesFilter(values['ai-rules']);
-    if (aiRulesResult.error) {
-      return {
-        command: positionals[0],
-        options: DEFAULT_CLI_OPTIONS,
-        error: aiRulesResult.error
-      };
+    const aiToolsResult = resolveAiToolsOption(values['ai-tools'], values['ai-rules']);
+    if (aiToolsResult.error) {
+      return { command: positionals[0], options: DEFAULT_CLI_OPTIONS, error: aiToolsResult.error };
+    }
+
+    const presetResult = parsePreset(values.preset);
+    if (presetResult.error) {
+      return { command: positionals[0], options: DEFAULT_CLI_OPTIONS, error: presetResult.error };
     }
 
     return {
@@ -127,14 +170,12 @@ export const parseCliArgs = (argv: string[]): ParsedCliArgs => {
         skipInstall: Boolean(values['skip-install']),
         help: Boolean(values.help),
         version: Boolean(values.version),
-        ...(aiRulesResult.platforms ? { aiRules: aiRulesResult.platforms } : {})
+        preset: presetResult.preset,
+        ...(aiToolsResult.tools ? { aiTools: aiToolsResult.tools } : {})
       }
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return {
-      options: DEFAULT_CLI_OPTIONS,
-      error: message
-    };
+    return { options: DEFAULT_CLI_OPTIONS, error: message };
   }
 };
