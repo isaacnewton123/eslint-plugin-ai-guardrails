@@ -42,6 +42,11 @@ ruleTester.run('max-file-lines', rule as unknown as Rule.RuleModule, {
     {
       code: ['/* comment', ' * continued', ' */', 'const a = 1;'].join('\n'),
       options: [{ max: 1, skipComments: true }]
+    },
+    // Edge case: multiple adjacent comments on one line with no code (skipped)
+    {
+      code: ['/* a */ /* b */ // c', 'const a = 1;'].join('\n'),
+      options: [{ max: 1, skipComments: true }]
     }
   ],
   invalid: [
@@ -72,6 +77,18 @@ ruleTester.run('max-file-lines', rule as unknown as Rule.RuleModule, {
       code: ['const a = 1;', 'const b = 2;'].join('\n'),
       options: [{ max: 1 }],
       errors: [{ messageId: 'tooManyLines' }]
+    },
+    // Edge case: trailing and leading inline comments on code lines are still counted
+    {
+      code: [
+        'const a = 1; // trailing',
+        '/* leading */ const b = 2;',
+        'const c = 3; /* start',
+        ' * interior comment',
+        ' */ const d = 4;'
+      ].join('\n'),
+      options: [{ max: 3, skipComments: true }],
+      errors: [{ messageId: 'tooManyLines', data: { actual: '4', max: '3' } }]
     }
   ]
 });
