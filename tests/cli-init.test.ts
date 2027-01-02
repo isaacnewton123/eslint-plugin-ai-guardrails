@@ -69,7 +69,8 @@ describe('CLI unit helpers: parseCliArgs, detectProject, backupFile', () => {
       skipAiRules: true,
       skipInstall: true,
       help: false,
-      version: false
+      version: false,
+      preset: 'recommended'
     });
 
     const shortParsed = parseCliArgs(['init', '-y']);
@@ -84,12 +85,37 @@ describe('CLI unit helpers: parseCliArgs, detectProject, backupFile', () => {
     expect(shortVersionParsed.error).toBeUndefined();
     expect(shortVersionParsed.options.version).toBe(true);
 
+    const filteredAiTools = parseCliArgs(['init', '--ai-tools=cursor,claude,agents']);
+    expect(filteredAiTools.error).toBeUndefined();
+    expect(filteredAiTools.options.aiTools).toEqual(['cursor', 'claude', 'agents']);
+
+    const allAiTools = parseCliArgs(['init', '--ai-tools=all']);
+    expect(allAiTools.error).toBeUndefined();
+    expect(allAiTools.options.aiTools).toEqual([
+      'agents',
+      'claude',
+      'copilot',
+      'cursor',
+      'windsurf',
+      'kiro'
+    ]);
+
     const filteredAiRules = parseCliArgs(['init', '--ai-rules=cursor,windsurf']);
     expect(filteredAiRules.error).toBeUndefined();
-    expect(filteredAiRules.options.aiRules).toEqual(['cursor', 'windsurf']);
+    expect(filteredAiRules.options.aiTools).toEqual(['cursor', 'windsurf']);
+
+    const invalidAiTools = parseCliArgs(['init', '--ai-tools=cursor,invalid-ide']);
+    expect(invalidAiTools.error).toMatch(/Invalid --ai-tools/i);
 
     const invalidAiRules = parseCliArgs(['init', '--ai-rules=cursor,invalid-ide']);
     expect(invalidAiRules.error).toMatch(/Invalid --ai-rules/i);
+
+    const strictPreset = parseCliArgs(['init', '--preset=strict']);
+    expect(strictPreset.error).toBeUndefined();
+    expect(strictPreset.options.preset).toBe('strict');
+
+    const invalidPreset = parseCliArgs(['init', '--preset=ultra']);
+    expect(invalidPreset.error).toMatch(/Invalid --preset/i);
 
     const invalid = parseCliArgs(['init', '--not-a-real-flag']);
     expect(invalid.error).toBeDefined();
@@ -156,16 +182,16 @@ describe('CLI unit helpers: parseCliArgs, detectProject, backupFile', () => {
     expect(fs.readFileSync(canary, 'utf8')).toBe('SAFE\n');
   });
 
-  it('preserves existing AI rule files by default and backs them up under force', () => {
-    const cursorRule = path.join(workspaceDir, '.cursor', 'rules', 'ai-guardrails.md');
+  it('preserves existing dedicated AI rule files by default and backs them up under force', () => {
+    const cursorRule = path.join(workspaceDir, '.cursor', 'rules', 'ai-guardrails.mdc');
     fs.mkdirSync(path.dirname(cursorRule), { recursive: true });
     fs.writeFileSync(cursorRule, 'CUSTOM CURSOR RULES\n', 'utf8');
 
-    generateAiRules(workspaceDir);
+    generateAiRules(workspaceDir, { tools: ['cursor', 'windsurf'] });
     expect(fs.readFileSync(cursorRule, 'utf8')).toBe('CUSTOM CURSOR RULES\n');
     expect(fs.existsSync(path.join(workspaceDir, '.windsurf/rules/ai-guardrails.md'))).toBe(true);
 
-    generateAiRules(workspaceDir, { force: true });
+    generateAiRules(workspaceDir, { force: true, tools: ['cursor', 'windsurf'] });
     expect(fs.readFileSync(`${cursorRule}.bak`, 'utf8')).toBe('CUSTOM CURSOR RULES\n');
     expect(fs.readFileSync(cursorRule, 'utf8')).toContain('AI-Guardrails Mandatory Instructions');
   });
@@ -437,10 +463,10 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
       { ignoreStdin: true }
     );
     expect(res.status).toBe(0);
-    expect(fs.existsSync(path.join(rootDir, '.cursor/rules/ai-guardrails.md'))).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, '.cursor/rules/ai-guardrails.mdc'))).toBe(true);
     expect(fs.existsSync(path.join(rootDir, '.kiro/steering/ai-guardrails.md'))).toBe(true);
     expect(fs.existsSync(path.join(rootDir, '.windsurf/rules/ai-guardrails.md'))).toBe(false);
-    expect(fs.existsSync(path.join(rootDir, '.agents/rules/ai-guardrails.md'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, 'AGENTS.md'))).toBe(false);
   });
 
   it('handles generic ESLint v8 .eslintrc.json safely under safe mode and backs up + removes under --force', () => {
@@ -468,5 +494,229 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
     expect(fs.readFileSync(path.join(rootDir, '.eslintrc.json.bak'), 'utf8')).toBe(
       '{"root":true}\n'
     );
+  });
+
+  it('falls back to root AGENTS.md in an empty repo without creating unused tool directories', () => {
+    fs.writeFileSync(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify({ name: 'greenfield-app', version: '1.0.0' }, null, 2),
+      'utf8'
+    );
+
+    const res = runBuiltCli(rootDir, ['init', '--yes', '--skip-install'], { ignoreStdin: true });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain('--ai-tools');
+    expect(fs.existsSync(path.join(rootDir, 'AGENTS.md'))).toBe(true);
+    expect(fs.readFileSync(path.join(rootDir, 'AGENTS.md'), 'utf8')).toContain(
+      'Files must not exceed 300 lines.'
+    );
+    expect(fs.existsSync(path.join(rootDir, '.windsurf'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, '.cursor'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, '.agents'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, '.kiro'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, 'CLAUDE.md'))).toBe(false);
+  });
+
+  it('does not treat generic .github/workflows as a Copilot marker', () => {
+    fs.writeFileSync(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify({ name: 'github-workflows-only', version: '1.0.0' }, null, 2),
+      'utf8'
+    );
+    fs.mkdirSync(path.join(rootDir, '.github', 'workflows'), { recursive: true });
+    fs.writeFileSync(path.join(rootDir, '.github', 'workflows', 'ci.yml'), 'name: CI\n', 'utf8');
+
+    const res = runBuiltCli(rootDir, ['init', '--yes', '--skip-install'], { ignoreStdin: true });
+    expect(res.status).toBe(0);
+    expect(fs.existsSync(path.join(rootDir, 'AGENTS.md'))).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, '.github', 'copilot-instructions.md'))).toBe(false);
+  });
+
+  it('auto-detects existing CLAUDE.md and Copilot instructions, merges safely with .bak backups, and updates in-place on --preset strict', () => {
+    fs.writeFileSync(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify({ name: 'claude-copilot-repo', version: '1.0.0' }, null, 2),
+      'utf8'
+    );
+    const originalClaude = '# Project Notes\n\nKeep architecture clean.\n';
+    const originalCopilot = '# Copilot Repo Rules\n\nPrefer pure functions.\n';
+    fs.writeFileSync(path.join(rootDir, 'CLAUDE.md'), originalClaude, 'utf8');
+    fs.mkdirSync(path.join(rootDir, '.github'), { recursive: true });
+    fs.writeFileSync(
+      path.join(rootDir, '.github', 'copilot-instructions.md'),
+      originalCopilot,
+      'utf8'
+    );
+
+    const firstRes = runBuiltCli(rootDir, ['init', '--yes', '--skip-install'], {
+      ignoreStdin: true
+    });
+    expect(firstRes.status).toBe(0);
+    expect(firstRes.stdout).toContain('merge CLAUDE.md');
+    expect(firstRes.stdout).toContain('merge .github/copilot-instructions.md');
+    expect(fs.existsSync(path.join(rootDir, '.windsurf'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, '.cursor'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, '.agents'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, '.kiro'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, 'AGENTS.md'))).toBe(false);
+
+    const mergedClaude = fs.readFileSync(path.join(rootDir, 'CLAUDE.md'), 'utf8');
+    expect(mergedClaude).toContain(originalClaude.trim());
+    expect(mergedClaude).toContain('<!-- ai-guardrails:start -->');
+    expect(mergedClaude).toContain('<!-- ai-guardrails:end -->');
+    expect(mergedClaude).toContain('Files must not exceed 300 lines.');
+    expect(mergedClaude).toContain('Functions must not exceed 50 lines.');
+    expect(fs.readFileSync(path.join(rootDir, 'CLAUDE.md.bak'), 'utf8')).toBe(originalClaude);
+
+    const mergedCopilot = fs.readFileSync(
+      path.join(rootDir, '.github', 'copilot-instructions.md'),
+      'utf8'
+    );
+    expect(mergedCopilot).toContain(originalCopilot.trim());
+    expect(mergedCopilot).toContain('<!-- ai-guardrails:start -->');
+
+    // Add trailing user notes after the delimited block to verify full surrounding preservation
+    const claudeWithFooter = `${mergedClaude}\n## Custom Footer\nDo not delete.\n`;
+    fs.writeFileSync(path.join(rootDir, 'CLAUDE.md'), claudeWithFooter, 'utf8');
+
+    const strictRes = runBuiltCli(
+      rootDir,
+      ['init', '--yes', '--skip-install', '--preset', 'strict'],
+      { ignoreStdin: true }
+    );
+    expect(strictRes.status).toBe(0);
+
+    const strictClaude = fs.readFileSync(path.join(rootDir, 'CLAUDE.md'), 'utf8');
+    expect(strictClaude).toContain(originalClaude.trim());
+    expect(strictClaude).toContain('## Custom Footer\nDo not delete.');
+    expect(strictClaude).toContain('Files must not exceed 200 lines.');
+    expect(strictClaude).toContain('Functions must not exceed 30 lines.');
+    expect(strictClaude).toContain('BOTH a valid issue tracker link AND a `YYYY-MM-DD`');
+    expect(strictClaude.match(/<!-- ai-guardrails:start -->/g)?.length).toBe(1);
+    expect(strictClaude.match(/<!-- ai-guardrails:end -->/g)?.length).toBe(1);
+
+    // Re-running with the same strict preset is idempotent (skip)
+    const repeatRes = runBuiltCli(
+      rootDir,
+      ['init', '--yes', '--skip-install', '--preset', 'strict'],
+      { ignoreStdin: true }
+    );
+    expect(repeatRes.status).toBe(0);
+    expect(repeatRes.stdout).toContain('skip CLAUDE.md (already up to date)');
+  });
+
+  it('supports --ai-tools cursor,claude,agents --preset strict with synced ESLint config and .mdc frontmatter', () => {
+    fs.writeFileSync(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify({ name: 'strict-multi-tool', version: '1.0.0' }, null, 2),
+      'utf8'
+    );
+
+    const res = runBuiltCli(
+      rootDir,
+      [
+        'init',
+        '--yes',
+        '--skip-install',
+        '--ai-tools',
+        'cursor,claude,agents',
+        '--preset',
+        'strict'
+      ],
+      { ignoreStdin: true }
+    );
+    expect(res.status).toBe(0);
+
+    const eslintConfig = fs.readFileSync(path.join(rootDir, 'eslint.config.mjs'), 'utf8');
+    expect(eslintConfig).toContain('aiGuardrails.flatConfigs.strict');
+
+    const cursorMdc = fs.readFileSync(
+      path.join(rootDir, '.cursor', 'rules', 'ai-guardrails.mdc'),
+      'utf8'
+    );
+    expect(cursorMdc).toMatch(/^---\nalwaysApply: true\n---/);
+    expect(cursorMdc).toContain('Files must not exceed 200 lines.');
+    expect(cursorMdc).toContain('Functions must not exceed 30 lines.');
+
+    expect(fs.readFileSync(path.join(rootDir, 'CLAUDE.md'), 'utf8')).toContain(
+      'Files must not exceed 200 lines.'
+    );
+    expect(fs.readFileSync(path.join(rootDir, 'AGENTS.md'), 'utf8')).toContain(
+      'Files must not exceed 200 lines.'
+    );
+    expect(fs.existsSync(path.join(rootDir, '.windsurf'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, '.kiro'))).toBe(false);
+  });
+
+  it('supports --ai-tools cursor,copilot and --preset relaxed', () => {
+    fs.writeFileSync(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify({ name: 'relaxed-cursor-copilot', version: '1.0.0' }, null, 2),
+      'utf8'
+    );
+
+    const res = runBuiltCli(
+      rootDir,
+      ['init', '--yes', '--skip-install', '--ai-tools', 'cursor,copilot', '--preset', 'relaxed'],
+      { ignoreStdin: true }
+    );
+    expect(res.status).toBe(0);
+    expect(fs.readFileSync(path.join(rootDir, 'eslint.config.mjs'), 'utf8')).toContain(
+      'aiGuardrails.flatConfigs.relaxed'
+    );
+
+    const cursorMdc = fs.readFileSync(
+      path.join(rootDir, '.cursor', 'rules', 'ai-guardrails.mdc'),
+      'utf8'
+    );
+    expect(cursorMdc).toMatch(/^---\nalwaysApply: true\n---/);
+    expect(cursorMdc).toContain('Files must not exceed 500 lines.');
+    expect(cursorMdc).toContain('Functions must not exceed 80 lines.');
+
+    const copilotFile = fs.readFileSync(
+      path.join(rootDir, '.github', 'copilot-instructions.md'),
+      'utf8'
+    );
+    expect(copilotFile).toContain('Files must not exceed 500 lines.');
+  });
+
+  it('--dry-run --ai-tools claude,cursor prints exact create and merge actions without modifying disk', () => {
+    fs.writeFileSync(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify({ name: 'dry-run-merge', version: '1.0.0' }, null, 2),
+      'utf8'
+    );
+    const originalClaude = '# Existing Claude Rules\n';
+    fs.writeFileSync(path.join(rootDir, 'CLAUDE.md'), originalClaude, 'utf8');
+
+    const res = runBuiltCli(rootDir, ['init', '--dry-run', '--ai-tools', 'claude,cursor'], {
+      ignoreStdin: true
+    });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain('merge CLAUDE.md (backup: CLAUDE.md.bak)');
+    expect(res.stdout).toContain('create .cursor/rules/ai-guardrails.mdc');
+    expect(res.stdout).toContain('Dry run complete');
+
+    expect(fs.readFileSync(path.join(rootDir, 'CLAUDE.md'), 'utf8')).toBe(originalClaude);
+    expect(fs.existsSync(path.join(rootDir, 'CLAUDE.md.bak'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, '.cursor'))).toBe(false);
+  });
+
+  it('exits non-zero with valid choices on invalid --ai-tools or --preset values', () => {
+    const badTools = runBuiltCli(rootDir, ['init', '--ai-tools', 'unknown-bot'], {
+      ignoreStdin: true
+    });
+    expect(badTools.status).toBe(1);
+    expect(badTools.stderr).toContain('Invalid --ai-tools');
+    expect(badTools.stderr).toContain('agents, claude, copilot, cursor, windsurf, kiro, all');
+    expect(badTools.stderr).toContain('Usage:');
+
+    const badPreset = runBuiltCli(rootDir, ['init', '--preset', 'extreme'], {
+      ignoreStdin: true
+    });
+    expect(badPreset.status).toBe(1);
+    expect(badPreset.stderr).toContain('Invalid --preset');
+    expect(badPreset.stderr).toContain('relaxed, recommended, strict');
+    expect(badPreset.stderr).toContain('Usage:');
   });
 });

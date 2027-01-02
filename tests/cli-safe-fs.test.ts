@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { generateAiRules } from '../src/cli/ai-rules';
+import { generateAiRules, VALID_AI_TOOLS } from '../src/cli/ai-rules';
 import {
   fileExists,
   readJson,
@@ -120,13 +120,15 @@ describe('CLI safe workspace file helpers', () => {
     expect(() => removeFileIfExists(workspaceDir, 'nested/dir/hello.txt')).not.toThrow();
   });
 
-  it('generates all AI rule files normally inside a clean workspace', () => {
-    generateAiRules(workspaceDir);
+  it('generates all AI rule files normally inside a clean workspace when all tools are requested', () => {
+    generateAiRules(workspaceDir, { tools: [...VALID_AI_TOOLS] });
 
     const expectedFiles = [
+      'AGENTS.md',
+      'CLAUDE.md',
+      '.github/copilot-instructions.md',
+      '.cursor/rules/ai-guardrails.mdc',
       '.windsurf/rules/ai-guardrails.md',
-      '.cursor/rules/ai-guardrails.md',
-      '.agents/rules/ai-guardrails.md',
       '.kiro/steering/ai-guardrails.md'
     ];
 
@@ -134,5 +136,16 @@ describe('CLI safe workspace file helpers', () => {
       expect(fileExists(workspaceDir, rel)).toBe(true);
       expect(readText(workspaceDir, rel)).toContain('AI-Guardrails Mandatory Instructions');
     }
+  });
+
+  it('rejects symlinked shared AI instruction files such as CLAUDE.md', () => {
+    const canary = path.join(outsideDir, 'canary-claude.md');
+    fs.writeFileSync(canary, '# OUTSIDE CLAUDE\n', 'utf8');
+    fs.symlinkSync(canary, path.join(workspaceDir, 'CLAUDE.md'));
+
+    expect(() => generateAiRules(workspaceDir, { tools: ['claude'] })).toThrow(
+      /symbolic link.*CLAUDE\.md/i
+    );
+    expect(fs.readFileSync(canary, 'utf8')).toBe('# OUTSIDE CLAUDE\n');
   });
 });

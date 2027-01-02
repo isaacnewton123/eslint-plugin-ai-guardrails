@@ -1,6 +1,18 @@
-import { getSelectedAiRulePlatforms } from './ai-rules';
+import type { PresetName } from '../configs/presets';
+import {
+  type AiRuleFileAction,
+  type AiToolId,
+  type AiToolsSource,
+  planAiRuleActions
+} from './ai-rules';
 import type { CliOptions } from './options';
-import { type Framework, getFrameworkScripts, TPLS } from './templates';
+import {
+  type Framework,
+  getFrameworkEslintConfig,
+  getFrameworkScripts,
+  getGenericEslintSnippet,
+  TPLS
+} from './templates';
 import {
   type PackageJson,
   type PackageManager,
@@ -22,10 +34,11 @@ export const LEGACY_ESLINT_FILES = [
 
 export type FileAction = {
   path: string;
-  action: 'create' | 'overwrite' | 'skip';
+  action: 'create' | 'merge' | 'overwrite' | 'skip';
   content: string;
   backupPath?: string;
   manualHint?: string;
+  skipReason?: string;
 };
 
 export type RemoveAction = {
@@ -45,10 +58,13 @@ export type InitPlan = {
   framework: Framework;
   frameworkLabel: string;
   packageManager: PackageManager;
+  preset: PresetName;
   files: FileAction[];
   legacyRemovals: RemoveAction[];
   scripts: ScriptAction[];
-  aiRules: FileAction[];
+  aiRules: AiRuleFileAction[];
+  selectedAiTools: AiToolId[];
+  aiToolsSource: AiToolsSource | 'skipped';
   additionalDevDeps: string[];
   missingDeps: string[];
   installCommand: string | null;
@@ -108,11 +124,12 @@ const planEslintConfig = (
   cwd: string,
   preferred: 'eslint.config.js' | 'eslint.config.mjs',
   content: string,
-  force: boolean
+  force: boolean,
+  preset: PresetName
 ): FileAction => {
   const alternate = preferred === 'eslint.config.js' ? 'eslint.config.mjs' : 'eslint.config.js';
   const target = !fileExists(cwd, preferred) && fileExists(cwd, alternate) ? alternate : preferred;
-  return planFile(cwd, target, content, force, TPLS.generic.eslintConfigSnippet);
+  return planFile(cwd, target, content, force, getGenericEslintSnippet(preset));
 };
 
 const VITE_CHECKER_HINT = `// Add vite-plugin-checker in vite.config.ts:
@@ -121,11 +138,18 @@ checker({
   eslint: { lintCommand: 'eslint "./src/**/*.{ts,tsx}" --max-warnings 0', useFlatConfig: true },
 })`;
 
-const planFrameworkFiles = (cwd: string, framework: Framework, force: boolean): FileAction[] => {
+const planFrameworkFiles = (
+  cwd: string,
+  framework: Framework,
+  force: boolean,
+  preset: PresetName
+): FileAction[] => {
+  const eslintContent = getFrameworkEslintConfig(framework, preset);
+
   if (framework === 'vite') {
     return [
       planFile(cwd, 'vite.config.ts', TPLS.vite.viteConfigTs, force, VITE_CHECKER_HINT),
-      planEslintConfig(cwd, 'eslint.config.js', TPLS.vite.eslintConfigJs, force),
+      planEslintConfig(cwd, 'eslint.config.js', eslintContent, force, preset),
       planFile(
         cwd,
         'tsconfig.app.json',
@@ -142,23 +166,15 @@ const planFrameworkFiles = (cwd: string, framework: Framework, force: boolean): 
     ];
   }
   if (framework === 'nextjs') {
-    return [planEslintConfig(cwd, 'eslint.config.mjs', TPLS.nextjs.eslintConfigMjs, force)];
+    return [planEslintConfig(cwd, 'eslint.config.mjs', eslintContent, force, preset)];
   }
   if (framework === 'elysia') {
-    return [planEslintConfig(cwd, 'eslint.config.mjs', TPLS.elysia.eslintConfigMjs, force)];
+    return [planEslintConfig(cwd, 'eslint.config.mjs', eslintContent, force, preset)];
   }
   const genericTarget = fileExists(cwd, 'eslint.config.js')
     ? 'eslint.config.js'
     : 'eslint.config.mjs';
-  return [
-    planFile(
-      cwd,
-      genericTarget,
-      TPLS.elysia.eslintConfigMjs,
-      force,
-      TPLS.generic.eslintConfigSnippet
-    )
-  ];
+  return [planFile(cwd, genericTarget, eslintContent, force, getGenericEslintSnippet(preset))];
 };
 
 const planLegacyRemovals = (cwd: string, force: boolean): RemoveAction[] => {
@@ -194,27 +210,43 @@ const planScripts = (
   });
 };
 
-const planAiRules = (cwd: string, options: CliOptions): FileAction[] => {
-  if (options.skipAiRules) return [];
-  return getSelectedAiRulePlatforms(options.aiRules).map((platform) =>
-    planFile(cwd, platform.name, platform.content, options.force)
-  );
+const planAiRules = (
+  cwd: string,
+  options: CliOptions
+): {
+  actions: AiRuleFileAction[];
+  tools: AiToolId[];
+  source: AiToolsSource | 'skipped';
+} => {
+  if (options.skipAiRules) {
+    return { actions: [], tools: [], source: 'skipped' };
+  }
+  return planAiRuleActions(cwd, {
+    force: options.force,
+    tools: options.aiTools,
+    preset: options.preset
+  });
 };
 
 export const buildInitPlan = (cwd: string, pkg: PackageJson, options: CliOptions): InitPlan => {
   const framework = resolveFramework(cwd, pkg);
   const packageManager = detectPackageManager(cwd);
+  const preset = options.preset ?? 'recommended';
   const additionalDevDeps = EXTRA_DEPS_BY_FRAMEWORK[framework];
   const missingDeps = options.skipInstall ? [] : getMissingDeps(pkg, additionalDevDeps);
+  const aiRulePlan = planAiRules(cwd, { ...options, preset });
 
   return {
     framework,
     frameworkLabel: FRAMEWORK_LABELS[framework],
     packageManager,
-    files: planFrameworkFiles(cwd, framework, options.force),
+    preset,
+    files: planFrameworkFiles(cwd, framework, options.force, preset),
     legacyRemovals: planLegacyRemovals(cwd, options.force),
     scripts: planScripts(pkg, framework, packageManager, options.force),
-    aiRules: planAiRules(cwd, options),
+    aiRules: aiRulePlan.actions,
+    selectedAiTools: aiRulePlan.tools,
+    aiToolsSource: aiRulePlan.source,
     additionalDevDeps,
     missingDeps,
     installCommand: formatInstallCommand(packageManager, missingDeps)

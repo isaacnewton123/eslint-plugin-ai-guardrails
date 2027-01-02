@@ -23,6 +23,15 @@ export const STRICT_RULES = {
   'ai-guardrails/no-ai-obvious-comments': 'error'
 } as const satisfies TSESLint.Linter.RulesRecord;
 
+export const VALID_PRESETS = ['relaxed', 'recommended', 'strict'] as const;
+export type PresetName = (typeof VALID_PRESETS)[number];
+
+export const PRESET_RULES: Record<PresetName, TSESLint.Linter.RulesRecord> = {
+  relaxed: RELAXED_RULES,
+  recommended: RECOMMENDED_RULES,
+  strict: STRICT_RULES
+};
+
 const cloneValue = (value: unknown): unknown => {
   if (Array.isArray(value)) {
     return value.map(cloneValue);
