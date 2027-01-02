@@ -15,6 +15,7 @@ This directory stores Architecture Decision Records (ADRs) for `eslint-plugin-ai
 | [0006](0006-symlink-rejecting-filesystem-confinement.md) | Symlink-rejecting filesystem confinement in CLI path handling                              | Accepted |
 | [0007](0007-non-destructive-cli-init-safe-mode.md)       | Non-destructive CLI `init` safe mode with previews, `.bak` backups, and explicit `--force` | Accepted |
 | [0008](0008-configurable-comment-and-todo-heuristics.md) | Configurable heuristic design for `no-ai-obvious-comments` and `no-orphan-todos`           | Accepted |
+| [0009](0009-website-docs-track-published-npm-version.md) | Live website documentation tracks only the published npm version                           | Accepted |
 
 ## Lifecycle
 
