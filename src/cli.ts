@@ -42,12 +42,18 @@ const confirmProceed = async (promptText: string): Promise<ConfirmationResult> =
 
 const buildPromptMessage = (force: boolean): string =>
   force
-    ? c.yellow('⚠️ WARNING: --force will back up (.bak) and overwrite listed existing files. Proceed? (y/n): ')
+    ? c.yellow(
+        '⚠️ WARNING: --force will back up (.bak) and overwrite listed existing files. Proceed? (y/n): '
+      )
     : c.yellow('Proceed? (y/n): ');
 
 export const runInit = async (cwd: string, options: CliOptions): Promise<void> => {
   if (!fileExists(cwd, 'package.json')) {
-    console.error(c.red('❌ package.json not found. Please run this command in the root of your Node.js project.'));
+    console.error(
+      c.red(
+        '❌ package.json not found. Please run this command in the root of your Node.js project.'
+      )
+    );
     process.exit(1);
   }
 
@@ -64,7 +70,9 @@ export const runInit = async (cwd: string, options: CliOptions): Promise<void> =
 
   if (options.dryRun) {
     printManualHints(plan);
-    console.log(c.cyan('\n🔍 Dry run complete. No files were modified and no packages were installed.'));
+    console.log(
+      c.cyan('\n🔍 Dry run complete. No files were modified and no packages were installed.')
+    );
     return;
   }
 
@@ -72,7 +80,9 @@ export const runInit = async (cwd: string, options: CliOptions): Promise<void> =
     const result = await confirmProceed(buildPromptMessage(options.force));
     if (result === 'eof') {
       console.error(
-        c.red('\n❌ Non-interactive stdin detected without confirmation. Re-run with --yes or --dry-run.')
+        c.red(
+          '\n❌ Non-interactive stdin detected without confirmation. Re-run with --yes or --dry-run.'
+        )
       );
       console.error(formatUsage());
       process.exit(1);
@@ -84,7 +94,11 @@ export const runInit = async (cwd: string, options: CliOptions): Promise<void> =
   }
 
   executeInitPlan(cwd, pkg, plan, options);
-  console.log(c.magenta(c.bold(`\n✨ Setup Complete! Your project is now AI-safe.\nPowered by @isaacnewton123\n`)));
+  console.log(
+    c.magenta(
+      c.bold(`\n✨ Setup Complete! Your project is now AI-safe.\nPowered by @isaacnewton123\n`)
+    )
+  );
 };
 
 const main = async (): Promise<void> => {

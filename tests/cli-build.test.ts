@@ -9,7 +9,9 @@ const cliPath = path.join(repoRoot, 'dist', 'cli.js');
 describe('built CLI binary', () => {
   beforeAll(() => {
     const tscBin = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
-    execFileSync(process.execPath, [tscBin, '-p', 'tsconfig.json'], { cwd: repoRoot });
+    execFileSync(process.execPath, [tscBin, '-p', 'tsconfig.json'], {
+      cwd: repoRoot
+    });
     execFileSync(process.execPath, [path.join(repoRoot, 'scripts', 'postbuild-cli.js')], {
       cwd: repoRoot
     });
@@ -36,7 +38,10 @@ describe('built CLI binary', () => {
     try {
       const result =
         process.platform === 'win32'
-          ? spawnSync(process.execPath, [cliPath, 'init'], { cwd: tmpDir, encoding: 'utf8' })
+          ? spawnSync(process.execPath, [cliPath, 'init'], {
+              cwd: tmpDir,
+              encoding: 'utf8'
+            })
           : spawnSync(cliPath, ['init'], { cwd: tmpDir, encoding: 'utf8' });
 
       expect(result.error).toBeUndefined();
@@ -61,12 +66,12 @@ describe('built CLI binary', () => {
           ? spawnSync(process.execPath, [cliPath, 'init'], {
               cwd: tmpDir,
               input: 'n\n',
-              encoding: 'utf8',
+              encoding: 'utf8'
             })
           : spawnSync(cliPath, ['init'], {
               cwd: tmpDir,
               input: 'n\n',
-              encoding: 'utf8',
+              encoding: 'utf8'
             });
 
       expect(result.error).toBeUndefined();
@@ -101,12 +106,12 @@ describe('built CLI binary', () => {
           ? spawnSync(process.execPath, [cliPath, 'init'], {
               cwd: workspaceDir,
               input: 'y\n',
-              encoding: 'utf8',
+              encoding: 'utf8'
             })
           : spawnSync(cliPath, ['init'], {
               cwd: workspaceDir,
               input: 'y\n',
-              encoding: 'utf8',
+              encoding: 'utf8'
             });
 
       expect(result.error).toBeUndefined();

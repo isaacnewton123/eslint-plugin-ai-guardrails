@@ -12,16 +12,19 @@ This rule catches file growth early so you can split before it becomes painful.
 
 ## Options
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `max` | `number` | `300` | Maximum effective lines per file |
-| `skipBlankLines` | `boolean` | `true` | Don't count blank lines |
-| `skipComments` | `boolean` | `false` | Don't count comment-only lines |
+| Option           | Type      | Default | Description                      |
+| ---------------- | --------- | ------- | -------------------------------- |
+| `max`            | `number`  | `300`   | Maximum effective lines per file |
+| `skipBlankLines` | `boolean` | `true`  | Don't count blank lines          |
+| `skipComments`   | `boolean` | `false` | Don't count comment-only lines   |
 
 ```json
 {
   "rules": {
-    "ai-guardrails/max-file-lines": ["warn", { "max": 300, "skipBlankLines": true, "skipComments": false }]
+    "ai-guardrails/max-file-lines": [
+      "warn",
+      { "max": 300, "skipBlankLines": true, "skipComments": false }
+    ]
   }
 }
 ```
@@ -33,11 +36,17 @@ This rule catches file growth early so you can split before it becomes painful.
 ```ts
 // A 400-line file with service logic, utilities, types, and constants
 // all mixed together. AI tools commonly produce this pattern.
-export class UserService { /* ... */ }
-export function validateEmail() { /* ... */ }
-export function formatPhone() { /* ... */ }
-export type UserProfile = { /* ... */ };
-export const ROLES = { /* ... */ };
+export class UserService {
+  /* ... */
+}
+export function validateEmail() {
+  /* ... */
+}
+export function formatPhone() {
+  /* ... */
+}
+export type UserProfile = {/* ... */};
+export const ROLES = {/* ... */};
 // ...hundreds more lines
 ```
 
@@ -46,15 +55,23 @@ export const ROLES = { /* ... */ };
 ```ts
 // user.service.ts (focused, under 300 lines)
 export class UserService {
-  findById(id: string) { /* ... */ }
-  create(data: CreateUserDto) { /* ... */ }
+  findById(id: string) {
+    /* ... */
+  }
+  create(data: CreateUserDto) {
+    /* ... */
+  }
 }
 ```
 
 ```ts
 // user.validators.ts (separate module)
-export function validateEmail(email: string): boolean { /* ... */ }
-export function formatPhone(phone: string): string { /* ... */ }
+export function validateEmail(email: string): boolean {
+  /* ... */
+}
+export function formatPhone(phone: string): string {
+  /* ... */
+}
 ```
 
 ## Custom Configuration

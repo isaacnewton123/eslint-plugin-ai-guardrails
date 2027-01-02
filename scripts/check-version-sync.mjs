@@ -17,7 +17,9 @@ if (typeof pkgVersion !== 'string' || pkgVersion.trim() === '') {
 }
 
 if (!fs.existsSync(distIndexPath)) {
-  console.error('Error: dist/index.js not found. Run "npm run build" before checking version sync.');
+  console.error(
+    'Error: dist/index.js not found. Run "npm run build" before checking version sync.'
+  );
   process.exit(1);
 }
 

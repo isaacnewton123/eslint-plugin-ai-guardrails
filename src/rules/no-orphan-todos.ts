@@ -35,13 +35,10 @@ const ISSUE_PATTERN = /#[0-9]+/u;
 const TICKET_PATTERN = /\b[A-Z][A-Z0-9]+-[0-9]+\b/u;
 const DATE_PATTERN = /\b\d{4}-\d{2}-\d{2}\b/u;
 
-const escapeRegExp = (value: string): string =>
-  value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
 const compileTermsRegex = (terms: readonly string[]): RegExp => {
-  const escaped = [...terms]
-    .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp);
+  const escaped = [...terms].sort((a, b) => b.length - a.length).map(escapeRegExp);
   return new RegExp(`(?<![A-Za-z0-9_])(?:${escaped.join('|')})(?![A-Za-z0-9_])`, 'iu');
 };
 
@@ -71,9 +68,7 @@ const parseUtcDate = (value: string): Date | null => {
   }
 
   const matchesCalendar =
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() + 1 === month &&
-    date.getUTCDate() === day;
+    date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day;
 
   return matchesCalendar ? date : null;
 };
@@ -84,11 +79,7 @@ const buildTodoSuggestions = (
   needsReference: boolean,
   needsDate: boolean
 ): TSESLint.ReportSuggestionArray<MessageIds> => {
-  const insertPos = getTodoInsertPosition(
-    comment,
-    termMatch.index,
-    termMatch[0].length
-  );
+  const insertPos = getTodoInsertPosition(comment, termMatch.index, termMatch[0].length);
 
   if (needsReference && needsDate) {
     return [
@@ -152,8 +143,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
         'TODO deadline {{date}} has expired. Please resolve this item or update the deadline.',
       addReferencePlaceholder:
         'Insert an issue reference placeholder (#ISSUE) after the TODO keyword.',
-      addDatePlaceholder:
-        'Insert a deadline placeholder (YYYY-MM-DD) after the TODO keyword.',
+      addDatePlaceholder: 'Insert a deadline placeholder (YYYY-MM-DD) after the TODO keyword.',
       addReferenceAndDatePlaceholder:
         'Insert deadline and issue reference placeholders after the TODO keyword.'
     }
@@ -168,11 +158,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
     return {
       Program() {
         const now = new Date();
-        const todayUtcMs = Date.UTC(
-          now.getUTCFullYear(),
-          now.getUTCMonth(),
-          now.getUTCDate()
-        );
+        const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 
         for (const comment of sourceCode.getAllComments()) {
           const text = comment.value;
@@ -200,11 +186,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
             });
           }
 
-          if (
-            parsedDate !== null &&
-            options.checkExpired &&
-            parsedDate.getTime() < todayUtcMs
-          ) {
+          if (parsedDate !== null && options.checkExpired && parsedDate.getTime() < todayUtcMs) {
             context.report({
               loc: comment.loc,
               messageId: 'expiredTodo',
