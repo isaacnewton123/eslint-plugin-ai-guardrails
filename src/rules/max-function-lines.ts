@@ -28,6 +28,15 @@ const getFunctionName = (node: TSESTree.Node): string => {
   }
 
   if (
+    node.parent?.type === 'ExportDefaultDeclaration' &&
+    (node.type === 'FunctionDeclaration' ||
+      node.type === 'FunctionExpression' ||
+      node.type === 'ArrowFunctionExpression')
+  ) {
+    return 'default';
+  }
+
+  if (
     (node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') &&
     node.parent
   ) {
@@ -92,7 +101,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
         | TSESTree.FunctionExpression
         | TSESTree.ArrowFunctionExpression
     ): void => {
-      if (node.body.type !== 'BlockStatement' || !node.body.loc) {
+      if (!node.body.loc) {
         return;
       }
 
