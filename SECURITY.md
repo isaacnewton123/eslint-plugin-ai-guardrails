@@ -13,7 +13,7 @@ If you discover a security vulnerability in `eslint-plugin-ai-guardrails`, pleas
 
 **Do not open a public GitHub issue for security vulnerabilities.**
 
-Instead, please email the maintainer directly or use [GitHub's private vulnerability reporting](https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/security/advisories/new).
+Instead, please report vulnerabilities privately through [GitHub's private vulnerability reporting](https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/security/advisories/new).
 
 ### What to include
 
@@ -30,14 +30,21 @@ Instead, please email the maintainer directly or use [GitHub's private vulnerabi
 
 ## Scope
 
-This package is a **development-only ESLint plugin**. It:
+This package ships two distinct development-only surfaces:
+
+### ESLint plugin runtime
 
 - Runs only during development/CI (not in production bundles)
-- Does not make network requests
+- Operates offline and does not make network requests
 - Does not access sensitive data
 - Does not execute arbitrary code beyond ESLint rule evaluation
 
-The primary security concern is supply chain integrity — ensuring the published package matches the source repository.
+### Interactive `init` CLI (`npx eslint-plugin-ai-guardrails init`)
+
+- Reads and writes project configuration files strictly confined to the workspace root while refusing symbolic links (`src/cli/utils.ts`)
+- Invokes `ensureDeps` and `runCommand` (`src/cli/utils.ts`), which spawn the detected package manager (`npm`, `pnpm`, `yarn`, or `bun`) via `spawnSync` to install missing devDependencies, performing network requests and package installation steps
+
+The primary security concerns are supply chain integrity (ensuring the published package matches the source repository) and safe local file/command handling in the `init` CLI.
 
 ## Best Practices
 

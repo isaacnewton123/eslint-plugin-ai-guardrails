@@ -1,10 +1,12 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
+/** Builds a source location spanning the first line of a file. */
 export const getFirstLineLoc = (lines: readonly string[]): TSESTree.SourceLocation => ({
   start: { line: 1, column: 0 },
   end: { line: 1, column: lines[0]?.length ?? 0 }
 });
 
+/** Computes a compact header span for a reported callable declaration. */
 export const getFunctionHeaderLoc = (
   node:
     TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression,

@@ -291,4 +291,5 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
   }
 };
 
+/** ESLint rule requiring deferred task markers to carry a tracking link. */
 export default rule;

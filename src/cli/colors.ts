@@ -1,3 +1,4 @@
+/** ANSI terminal color and style formatters for CLI status messages. */
 export const c = {
   green: (m: string) => `\x1b[32m${m}\x1b[0m`,
   yellow: (m: string) => `\x1b[33m${m}\x1b[0m`,
