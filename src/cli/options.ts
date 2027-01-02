@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { type AiRulePlatformId, VALID_AI_RULE_PLATFORMS } from './ai-rules';
 
 export type CliOptions = {
   yes: boolean;
@@ -7,6 +8,8 @@ export type CliOptions = {
   skipAiRules: boolean;
   skipInstall: boolean;
   help: boolean;
+  version: boolean;
+  aiRules?: AiRulePlatformId[];
 };
 
 export type ParsedCliArgs = {
@@ -21,7 +24,8 @@ export const DEFAULT_CLI_OPTIONS: CliOptions = {
   force: false,
   skipAiRules: false,
   skipInstall: false,
-  help: false
+  help: false,
+  version: false
 };
 
 export const formatUsage = (): string =>
@@ -31,13 +35,56 @@ export const formatUsage = (): string =>
     '  npx ai-guardrails init [options]',
     '',
     'Options:',
-    '  -y, --yes            Skip interactive confirmation prompt',
-    '      --dry-run        Preview planned changes without modifying files or installing packages',
-    '      --force          Overwrite existing configs, scripts, and AI rules (creates .bak backups)',
-    '      --skip-ai-rules  Skip generating AI assistant rule files',
-    '      --skip-install   Skip installing missing devDependencies',
-    '  -h, --help           Show this help message'
+    '  -y, --yes                  Skip interactive confirmation prompt',
+    '      --dry-run              Preview planned changes without modifying files or installing packages',
+    '      --force                Overwrite existing configs, scripts, and AI rules (creates .bak backups)',
+    '      --ai-rules <platforms> Generate AI rules only for comma-separated targets (windsurf,cursor,agents,kiro)',
+    '      --skip-ai-rules        Skip generating AI assistant rule files',
+    '      --skip-install         Skip installing missing devDependencies',
+    '  -v, --version              Show package version',
+    '  -h, --help                 Show this help message'
   ].join('\n');
+
+const VALID_PLATFORM_SET = new Set<string>(VALID_AI_RULE_PLATFORMS);
+
+const parseAiRulesFilter = (
+  raw: string | undefined
+): { platforms?: AiRulePlatformId[]; error?: string } => {
+  if (raw === undefined) {
+    return {};
+  }
+
+  const tokens = raw
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (tokens.length === 0) {
+    return {
+      error: `Invalid --ai-rules value "${raw}". Valid targets: ${VALID_AI_RULE_PLATFORMS.join(', ')}`
+    };
+  }
+
+  const invalid = tokens.filter((token) => !VALID_PLATFORM_SET.has(token));
+  if (invalid.length > 0) {
+    return {
+      error: `Invalid --ai-rules target(s): ${invalid.join(', ')}. Valid targets: ${VALID_AI_RULE_PLATFORMS.join(', ')}`
+    };
+  }
+
+  return { platforms: Array.from(new Set(tokens)) as AiRulePlatformId[] };
+};
+
+const PARSE_ARGS_OPTIONS = {
+  yes: { type: 'boolean', short: 'y', default: false },
+  'dry-run': { type: 'boolean', default: false },
+  force: { type: 'boolean', default: false },
+  'ai-rules': { type: 'string' },
+  'skip-ai-rules': { type: 'boolean', default: false },
+  'skip-install': { type: 'boolean', default: false },
+  version: { type: 'boolean', short: 'v', default: false },
+  help: { type: 'boolean', short: 'h', default: false }
+} as const;
 
 export const parseCliArgs = (argv: string[]): ParsedCliArgs => {
   try {
@@ -45,14 +92,7 @@ export const parseCliArgs = (argv: string[]): ParsedCliArgs => {
       args: argv,
       allowPositionals: true,
       strict: true,
-      options: {
-        yes: { type: 'boolean', short: 'y', default: false },
-        'dry-run': { type: 'boolean', default: false },
-        force: { type: 'boolean', default: false },
-        'skip-ai-rules': { type: 'boolean', default: false },
-        'skip-install': { type: 'boolean', default: false },
-        help: { type: 'boolean', short: 'h', default: false }
-      }
+      options: PARSE_ARGS_OPTIONS
     });
 
     if (positionals.length > 1) {
@@ -60,6 +100,15 @@ export const parseCliArgs = (argv: string[]): ParsedCliArgs => {
         command: positionals[0],
         options: DEFAULT_CLI_OPTIONS,
         error: `Unexpected argument: ${positionals[1]}`
+      };
+    }
+
+    const aiRulesResult = parseAiRulesFilter(values['ai-rules']);
+    if (aiRulesResult.error) {
+      return {
+        command: positionals[0],
+        options: DEFAULT_CLI_OPTIONS,
+        error: aiRulesResult.error
       };
     }
 
@@ -71,7 +120,9 @@ export const parseCliArgs = (argv: string[]): ParsedCliArgs => {
         force: Boolean(values.force),
         skipAiRules: Boolean(values['skip-ai-rules']),
         skipInstall: Boolean(values['skip-install']),
-        help: Boolean(values.help)
+        help: Boolean(values.help),
+        version: Boolean(values.version),
+        ...(aiRulesResult.platforms ? { aiRules: aiRulesResult.platforms } : {})
       }
     };
   } catch (err) {

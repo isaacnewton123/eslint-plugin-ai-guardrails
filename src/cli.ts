@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+import fs from 'node:fs';
+import path from 'node:path';
 import * as readline from 'node:readline/promises';
 
 import { c } from './cli/colors';
@@ -7,7 +9,7 @@ import { executeInitPlan } from './cli/executor';
 import { type CliOptions, formatUsage, parseCliArgs } from './cli/options';
 import { buildInitPlan } from './cli/planner';
 import { printManualHints, printPlanSummary } from './cli/reporter';
-import { type PackageJson, fileExists, readJson } from './cli/utils';
+import { type PackageJson, fileExists, readJsonStrict } from './cli/utils';
 
 type ConfirmationResult = 'yes' | 'no' | 'eof';
 
@@ -47,7 +49,13 @@ const buildPromptMessage = (force: boolean): string =>
       )
     : c.yellow('Proceed? (y/n): ');
 
-export const runInit = async (cwd: string, options: CliOptions): Promise<void> => {
+const getPackageVersion = (): string => {
+  const pkgPath = path.resolve(__dirname, '..', 'package.json');
+  const parsed = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: string };
+  return parsed.version ?? '0.0.0';
+};
+
+const loadProjectPackageJson = (cwd: string): PackageJson => {
   if (!fileExists(cwd, 'package.json')) {
     console.error(
       c.red(
@@ -57,11 +65,19 @@ export const runInit = async (cwd: string, options: CliOptions): Promise<void> =
     process.exit(1);
   }
 
-  const pkg = readJson<PackageJson>(cwd, 'package.json');
-  if (!pkg) {
-    console.error(c.red('❌ Failed to parse package.json.'));
-    process.exit(1);
+  try {
+    return readJsonStrict<PackageJson>(cwd, 'package.json');
+  } catch (err) {
+    if (err instanceof SyntaxError) {
+      console.error(c.red(`❌ Invalid JSON in package.json: ${err.message}`));
+      process.exit(1);
+    }
+    throw err;
   }
+};
+
+export const runInit = async (cwd: string, options: CliOptions): Promise<void> => {
+  const pkg = loadProjectPackageJson(cwd);
 
   console.log(c.magenta(c.bold(`\n🚀 AI-Guardrails Init - Let's clean up your code vibe!\n`)));
 
@@ -115,15 +131,23 @@ const main = async (): Promise<void> => {
     return;
   }
 
+  if (parsed.options.version) {
+    console.log(getPackageVersion());
+    return;
+  }
+
   if (parsed.command === 'init') {
     await runInit(process.cwd(), parsed.options);
     return;
   }
 
-  console.log(c.yellow(formatUsage()));
   if (parsed.command) {
+    console.error(c.red(`❌ Unknown command: ${parsed.command}\n`));
+    console.error(formatUsage());
     process.exit(1);
   }
+
+  console.log(c.yellow(formatUsage()));
 };
 
 if (require.main === module) {

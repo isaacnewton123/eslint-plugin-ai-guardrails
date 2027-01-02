@@ -16,7 +16,7 @@ Relevant modules:
 
 - `src/rules/no-ai-obvious-comments.ts`
 - `src/rules/utils/obvious-comments-options.ts` (`DEFAULT_OBVIOUS_COMMENTS_OPTIONS`, `OBVIOUS_COMMENTS_SCHEMA`)
-- `src/rules/utils/comment-ast.ts`, `src/rules/utils/comment-blocks.ts`, `src/rules/utils/comment-fix.ts`
+- `src/rules/utils/comment-ast.ts`, `src/rules/utils/comment-blocks.ts`, `src/rules/utils/comment-fix.ts`, `src/rules/utils/comment-heuristics.ts`, `src/rules/utils/report-loc.ts`
 - `src/rules/no-orphan-todos.ts`
 
 ## Considered Options
@@ -24,7 +24,7 @@ Relevant modules:
 ### Option 1: Configurable heuristics with sensible defaults, top-level `program.body` AST scope, and opt-in editor suggestions
 
 - **Pros**: Zero-config defaults work out of the box (`recommended` runs `no-ai-obvious-comments` at `warn` and `no-orphan-todos` at `error`), while teams can tune thresholds (`maxLineLength`, `maxDensity`, `maxSmallFileDensity`, `smallFileLineThreshold`, `maxDocstringLines`, `maxInlineLines`), toggle individual checks (`checkDensity`, `checkLineLength`, `checkVerticalLimits`, `checkCommentedOutCode`, `checkObviousComments`), exempt URLs/patterns (`ignoreUrls`, `ignorePattern`), recognize built-in Jira/Linear ticket keys (`ENG-412`) and custom `referencePatterns`, enforce `checkExpired` deadlines, and customize `terms`. Editor suggestions (`hasSuggestions: true`) let developers accept fixes per-violation without destructive `--fix`.
-- **Cons**: Larger option schemas to document and maintain; top-level `program.body` scoping in `no-ai-obvious-comments` intentionally does not run obvious-comment or docstring classification inside nested function bodies.
+- **Cons**: Larger option schemas to document and maintain; top-level `program.body` scoping for obvious-comment matching in `no-ai-obvious-comments` intentionally does not run inside nested function bodies.
 
 ### Option 2: Hardcoded zero-option heuristics
 
@@ -42,8 +42,8 @@ Relevant modules:
 
 Design `no-ai-obvious-comments` and `no-orphan-todos` around configurable, opt-in-tunable heuristics with safe editor suggestions:
 
-- **`no-ai-obvious-comments`**: Expose full threshold and per-check toggle options in `OBVIOUS_COMMENTS_SCHEMA` (`src/rules/utils/obvious-comments-options.ts`), ignore `eslint-*`/`@ts-*` directives for commented-out code, skip URL lines by default (`ignoreUrls: true`), scope docstring classification and obvious-comment statement matching to top-level `program.body` statements for predictable performance and low noise, and provide opt-in removal suggestions only for `commentedOutCode` and `obviousComment`.
-- **`no-orphan-todos`**: Require a tracking reference by default (`requireReference: true`, supporting URLs, `#123`, built-in Jira/Linear ticket keys `\b[A-Z][A-Z0-9]+-[0-9]+\b`, and custom `referencePatterns`), optionally require a `YYYY-MM-DD` date (`requireDate: false`), flag past UTC deadlines by default (`checkExpired: true`), allow custom `terms`, and provide context-aware placeholder suggestions for `orphanTodo`.
+- **`no-ai-obvious-comments`**: Expose full threshold and per-check toggle options in `OBVIOUS_COMMENTS_SCHEMA` (`src/rules/utils/obvious-comments-options.ts`), use word-boundary/code-syntax heuristics for commented-out code while ignoring `eslint-*`/`@ts-*` directives, skip URL lines (`ignoreUrls: true`) and tracked TODO lines on horizontal width checks, classify JSDoc blocks, top-level declarations, and class methods as docstrings, scope obvious-comment statement matching to top-level `program.body` statements for predictable performance and low noise, and provide opt-in removal suggestions only for `commentedOutCode` and `obviousComment`.
+- **`no-orphan-todos`**: Accept either a tracking reference (URLs, `#123`, built-in Jira/Linear ticket keys `\b[A-Z][A-Z0-9]+-[0-9]+\b`, `(@owner)`, or custom `referencePatterns`) or a valid `YYYY-MM-DD` deadline by default when both `requireReference` and `requireDate` are omitted, support explicit boolean overrides, flag past UTC deadlines by default (`checkExpired: true`), allow custom `terms` (uppercase anywhere or lowercase leading tags with `:`/`(`), and provide context-aware placeholder suggestions for `orphanTodo`.
 
 ## Consequences
 

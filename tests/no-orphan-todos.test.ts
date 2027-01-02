@@ -101,6 +101,24 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
       code: `// FIXME(${FUTURE_DATE}): https://github.com/org/repo/issues/99\nconst a = 1;`,
       options: [{ requireReference: true, requireDate: true }]
     },
+    // Default mode accepts a valid future YYYY-MM-DD deadline without a reference
+    {
+      code: `// HACK(${FUTURE_DATE}): temporary workaround for upstream bug\nconst ok = true;`
+    },
+    {
+      code: `// TODO(${FUTURE_DATE}): remove legacy fallback\nconst ok = true;`
+    },
+    // Owner tag reference accepted by default
+    {
+      code: '// TODO(@alice): clean up feature flag\nconst ok = true;'
+    },
+    // Lowercase prose containing "hack" or "todo" is not flagged
+    {
+      code: '// This is a temporary hack for Safari 17 flexbox rounding\nconst ok = true;'
+    },
+    {
+      code: '// We had to hack around the browser bug\nconst ok = true;'
+    },
     // requireReference false, requireDate false — everything is valid
     {
       code: '// TODO do something\nconst a = 1;',
@@ -255,6 +273,75 @@ ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
         {
           messageId: 'expiredTodo',
           data: { date: PAST_DATE }
+        }
+      ]
+    },
+    // Explicit requireReference: true rejects date-only TODO with reference-specific message
+    {
+      code: `// TODO(${FUTURE_DATE}): fix this\nconst x = 1;`,
+      options: [{ requireReference: true, requireDate: false }],
+      errors: [
+        {
+          messageId: 'orphanTodo',
+          data: {
+            requirement: 'a tracking reference',
+            hint: 'link an issue (e.g. #123, ENG-412, or https://...)'
+          },
+          suggestions: [
+            {
+              messageId: 'addReferencePlaceholder',
+              output: `// TODO (#ISSUE)(${FUTURE_DATE}): fix this\nconst x = 1;`
+            }
+          ]
+        }
+      ]
+    },
+    // Explicit requireDate: true alone rejects reference-only TODO with date-specific message
+    {
+      code: '// TODO #42: fix this\nconst x = 1;',
+      options: [{ requireDate: true }],
+      errors: [
+        {
+          messageId: 'orphanTodo',
+          data: {
+            requirement: 'a YYYY-MM-DD expiration date',
+            hint: 'add a deadline like TODO(2026-08-01)'
+          },
+          suggestions: [
+            {
+              messageId: 'addDatePlaceholder',
+              output: '// TODO(YYYY-MM-DD) #42: fix this\nconst x = 1;'
+            }
+          ]
+        }
+      ]
+    },
+    // Leading lowercase tag with punctuation is still caught
+    {
+      code: '// hack: quick workaround\nconst x = 1;',
+      errors: [
+        {
+          messageId: 'orphanTodo',
+          suggestions: [
+            {
+              messageId: 'addReferencePlaceholder',
+              output: '// hack (#ISSUE): quick workaround\nconst x = 1;'
+            }
+          ]
+        }
+      ]
+    },
+    {
+      code: '/*\n * fixme: clean up\n */\nconst x = 1;',
+      errors: [
+        {
+          messageId: 'orphanTodo',
+          suggestions: [
+            {
+              messageId: 'addReferencePlaceholder',
+              output: '/*\n * fixme (#ISSUE): clean up\n */\nconst x = 1;'
+            }
+          ]
         }
       ]
     },

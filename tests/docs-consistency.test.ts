@@ -268,29 +268,14 @@ describe('documentation consistency', () => {
     const blocks = extractTsCodeBlocksBySubheading(docContent);
 
     const defaultValidBlocks = blocks.filter((b) => b.heading === '✅ Valid');
-    const customDateOnlyBlocks = blocks.filter(
-      (b) => b.heading.includes('Valid') && b.heading.includes('custom options')
-    );
     const invalidBlocks = blocks.filter((b) => b.heading.startsWith('❌ Invalid'));
 
     expect(defaultValidBlocks.length).toBeGreaterThan(0);
-    expect(customDateOnlyBlocks.length).toBeGreaterThan(0);
     expect(invalidBlocks.length).toBeGreaterThan(0);
 
     for (const block of defaultValidBlocks) {
       const messages = lintRuleExample('no-orphan-todos', block.code);
       expect(messages).toEqual([]);
-    }
-
-    for (const block of customDateOnlyBlocks) {
-      const defaultMessages = lintRuleExample('no-orphan-todos', block.code);
-      expect(defaultMessages.length).toBeGreaterThan(0);
-
-      const customMessages = lintRuleExample('no-orphan-todos', block.code, {
-        requireReference: false,
-        requireDate: true
-      });
-      expect(customMessages).toEqual([]);
     }
 
     for (const block of invalidBlocks) {

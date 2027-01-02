@@ -21,20 +21,20 @@ To prevent files from becoming overwhelmed with comments, the rule enforces a co
 
 ### 2. Horizontal Limit
 
-Every comment line must be **80 characters or fewer** (`maxLineLength`, including indentation and markers like `//`) when `checkLineLength` is enabled. By default, comment lines containing HTTP(S) URLs are skipped (`ignoreUrls: true`), and you can exempt additional lines via `ignorePattern`.
+Every comment line must be **80 characters or fewer** (`maxLineLength`, including indentation and markers like `//`) when `checkLineLength` is enabled. Comment lines containing HTTP(S) URLs (when `ignoreUrls: true`) or tracked `TODO`/`FIXME`/`HACK` references (issue numbers, ticket keys, dates, owners, or URLs) are exempt so they do not conflict with `no-orphan-todos`, and you can exempt additional lines via `ignorePattern`.
 
 ### 3. Vertical Limit (Consecutive Lines)
 
-When `checkVerticalLimits` is enabled, comments are grouped into consecutive blocks. The limit depends on whether the block sits at the top level of the module (`program.body`):
+When `checkVerticalLimits` is enabled, comments are grouped into consecutive blocks. The limit depends on their role and location:
 
-- **Docstrings** (top-level `program.body` comment blocks immediately preceding a function declaration/expression, including exported declarations): **Maximum 10 lines** (`maxDocstringLines`).
-- **Inline Logic** (all other comments, including comments inside function bodies or blocks): **Maximum 3 lines** (`maxInlineLines`).
+- **Docstrings** (JSDoc `/** ... */` blocks, top-level comments immediately preceding functions, classes, TypeScript interfaces, type aliases, or enums — including exported declarations — or comments immediately preceding class methods): **Maximum 10 lines** (`maxDocstringLines`).
+- **Inline Logic** (all other comments): **Maximum 3 lines** (`maxInlineLines`).
   If a comment block exceeds these limits, it should be moved to external documentation or linked.
 
 ### 4. Content Quality
 
-- **Commented-Out Code** (`checkCommentedOutCode`): Scans all comments for leftover code (using heuristics such as `const`, `let`, `var`, `function`, `class`, `interface`, `type`, `import`, `export`, `=>`, `===`, `!==`) while skipping `eslint-*` and `@ts-*` directive comments, reporting at the configured rule severity and urging the use of Version Control instead.
-- **Obvious Comments** (`checkObviousComments`): Inspects top-level `program.body` comment blocks that immediately precede the next top-level statement (`nextStatement.loc.start.line === block.endLine + 1`). Reports at the configured rule severity if the comment simply repeats the code's function (e.g., `// increment counter` over `counter += 1`, or short/trigger-word comments whose words overlap with tokens in the following statement). Comments inside nested blocks or function bodies are not checked by obvious-comment matching.
+- **Commented-Out Code** (`checkCommentedOutCode`): Scans all comments for leftover code (using word-boundary and code-syntax heuristics such as `const`, `let`, `var`, `function`, `class`, `interface`, `type`, `import`, `export`, `=>`, `===`, `!==` so plain English prose is not flagged) while skipping `eslint-*` and `@ts-*` directive comments, reporting at the configured rule severity and urging the use of Version Control instead.
+- **Obvious Comments** (`checkObviousComments`): Inspects top-level `program.body` comment blocks that immediately precede the next top-level statement (`nextStatement.loc.start.line === block.endLine + 1`). Reports at the configured rule severity if the comment simply repeats the code's function (e.g., `// increment counter` over `counter += 1`, trigger-word comments overlapping with statement tokens, or short `<= 6`-word comments with a high identifier overlap ratio). Comments inside nested blocks or function bodies are not checked by obvious-comment matching.
 
 ## Examples
 
@@ -91,7 +91,7 @@ All options are optional and preserve the defaults below when omitted:
 | `maxDensity`             | `number`  | `20`        | Maximum comment percentage for files with `>= smallFileLineThreshold` lines |
 | `maxSmallFileDensity`    | `number`  | `30`        | Maximum comment percentage for files with `< smallFileLineThreshold` lines  |
 | `smallFileLineThreshold` | `number`  | `50`        | Line count below which `maxSmallFileDensity` applies                        |
-| `maxDocstringLines`      | `number`  | `10`        | Maximum consecutive lines for function docstrings                           |
+| `maxDocstringLines`      | `number`  | `10`        | Maximum consecutive lines for docstrings (JSDoc or declaration/method docs) |
 | `maxInlineLines`         | `number`  | `3`         | Maximum consecutive lines for inline comment blocks                         |
 | `ignoreUrls`             | `boolean` | `true`      | Skip horizontal width checks on comment lines containing URLs               |
 | `ignorePattern`          | `string`  | `undefined` | Optional regex string to skip horizontal width checks on matching lines     |

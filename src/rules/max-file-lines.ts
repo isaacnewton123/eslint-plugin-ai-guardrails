@@ -1,6 +1,7 @@
 import { TSESLint } from '@typescript-eslint/utils';
 import { getRuleDocUrl } from './utils/docs-url';
 import { countEffectiveLines } from './utils/effective-lines';
+import { getFirstLineLoc } from './utils/report-loc';
 import { resolveSourceCode } from './utils/source-code';
 
 type Options = [
@@ -48,7 +49,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
     const options = { ...defaultOptions, ...(context.options[0] ?? {}) };
 
     return {
-      Program(node) {
+      Program() {
         const actual = countEffectiveLines(
           sourceCode,
           options.skipBlankLines,
@@ -56,7 +57,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
         );
         if (actual > options.max) {
           context.report({
-            node,
+            loc: getFirstLineLoc(sourceCode.lines),
             messageId: 'tooManyLines',
             data: {
               actual: String(actual),

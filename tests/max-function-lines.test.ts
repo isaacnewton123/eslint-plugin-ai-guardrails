@@ -107,7 +107,14 @@ ruleTester.run('max-function-lines', rule as unknown as Rule.RuleModule, {
         }
       `,
       options: [{ max: 4 }],
-      errors: [{ messageId: 'tooManyFunctionLines' }]
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'longFn', actual: '6', max: '4' },
+          line: 2,
+          endLine: 2
+        }
+      ]
     },
     {
       code: `
@@ -191,7 +198,76 @@ ruleTester.run('max-function-lines', rule as unknown as Rule.RuleModule, {
         }
       `,
       options: [{ max: 4, skipComments: false, skipBlankLines: false }],
-      errors: [{ messageId: 'tooManyFunctionLines' }]
+      errors: [{ messageId: 'tooManyFunctionLines', line: 2, endLine: 2 }]
+    },
+    // Multi-line function header reports header span only (up to opening brace)
+    {
+      code: `
+        function multiLineHeader(
+          a: number,
+          b: number
+        ) {
+          const c = a + b;
+          const d = c * 2;
+          const e = d + 1;
+          return e;
+        }
+      `,
+      options: [{ max: 4 }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'multiLineHeader', actual: '6', max: '4' },
+          line: 2,
+          endLine: 5
+        }
+      ]
+    },
+    // Class field arrow function (PropertyDefinition) resolves declared field name
+    {
+      code: `
+        class Handler {
+          handleClick = () => {
+            const a = 1;
+            const b = 2;
+            const c = 3;
+            return a + b + c;
+          };
+          'literal-field' = () => {
+            const a = 1;
+            const b = 2;
+            const c = 3;
+            return a + b + c;
+          };
+          #privateField = () => {
+            const a = 1;
+            const b = 2;
+            const c = 3;
+            return a + b + c;
+          };
+        }
+      `,
+      options: [{ max: 4 }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'handleClick', actual: '6', max: '4' },
+          line: 3,
+          endLine: 3
+        },
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'literal-field', actual: '6', max: '4' },
+          line: 9,
+          endLine: 9
+        },
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: '#privateField', actual: '6', max: '4' },
+          line: 15,
+          endLine: 15
+        }
+      ]
     }
   ]
 });
