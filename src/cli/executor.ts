@@ -86,7 +86,7 @@ export const executeInitPlan = (
   applyScriptActions(cwd, pkg, plan);
 
   if (!options.skipAiRules) {
-    generateAiRules(cwd, { force: options.force });
+    generateAiRules(cwd, { force: options.force, platforms: options.aiRules });
   } else {
     console.log(c.cyan('⏭️  Skipping AI assistant rules (--skip-ai-rules)'));
   }

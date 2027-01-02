@@ -1,4 +1,4 @@
-import { AI_RULE_PLATFORMS } from './ai-rules';
+import { getSelectedAiRulePlatforms } from './ai-rules';
 import type { CliOptions } from './options';
 import { type Framework, getFrameworkScripts, TPLS } from './templates';
 import {
@@ -68,12 +68,13 @@ const FRAMEWORK_LABELS: Record<Framework, string> = {
 
 const EXTRA_DEPS_BY_FRAMEWORK: Record<Framework, string[]> = {
   vite: [
+    '@eslint/js',
     'vite-plugin-checker',
     'globals',
     'eslint-plugin-react-hooks',
     'eslint-plugin-react-refresh'
   ],
-  nextjs: ['globals', 'eslint-plugin-react-hooks', 'eslint-plugin-react-refresh'],
+  nextjs: ['@eslint/js', 'globals', 'eslint-plugin-react-hooks'],
   elysia: [],
   generic: []
 };
@@ -200,7 +201,7 @@ const planScripts = (
 
 const planAiRules = (cwd: string, options: CliOptions): FileAction[] => {
   if (options.skipAiRules) return [];
-  return AI_RULE_PLATFORMS.map((platform) =>
+  return getSelectedAiRulePlatforms(options.aiRules).map((platform) =>
     planFile(cwd, platform.name, platform.content, options.force)
   );
 };

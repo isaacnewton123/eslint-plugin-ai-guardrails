@@ -12,11 +12,11 @@ This rule catches file growth early so you can split before it becomes painful.
 
 ## Options
 
-| Option           | Type      | Default | Description                      |
-| ---------------- | --------- | ------- | -------------------------------- |
-| `max`            | `number`  | `300`   | Maximum effective lines per file |
-| `skipBlankLines` | `boolean` | `true`  | Don't count blank lines          |
-| `skipComments`   | `boolean` | `false` | Don't count comment-only lines   |
+| Option           | Type      | Default | Description                                                                             |
+| ---------------- | --------- | ------- | --------------------------------------------------------------------------------------- |
+| `max`            | `number`  | `300`   | Maximum effective lines per file                                                        |
+| `skipBlankLines` | `boolean` | `true`  | Don't count blank lines                                                                 |
+| `skipComments`   | `boolean` | `false` | Skip any line containing a comment (including code lines with trailing inline comments) |
 
 ```json
 {

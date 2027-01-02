@@ -1,6 +1,7 @@
 import { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { getRuleDocUrl } from './utils/docs-url';
 import { createEffectiveLineCounter, type EffectiveLineCounter } from './utils/effective-lines';
+import { getFunctionHeaderLoc } from './utils/report-loc';
 import { resolveSourceCode } from './utils/source-code';
 
 type Options = [
@@ -39,9 +40,12 @@ const getFunctionName = (node: TSESTree.Node): string => {
     if (node.parent.type === 'Property' && node.parent.key.type === 'Identifier') {
       return node.parent.key.name;
     }
-    if (node.parent.type === 'MethodDefinition') {
+    if (node.parent.type === 'MethodDefinition' || node.parent.type === 'PropertyDefinition') {
       if (node.parent.key.type === 'Identifier') {
         return node.parent.key.name;
+      }
+      if (node.parent.key.type === 'PrivateIdentifier') {
+        return `#${node.parent.key.name}`;
       }
       if (node.parent.key.type === 'Literal') {
         return String(node.parent.key.value);
@@ -114,7 +118,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
 
       if (actual > options.max) {
         context.report({
-          node,
+          loc: getFunctionHeaderLoc(node, sourceCode),
           messageId: 'tooManyFunctionLines',
           data: {
             name: getFunctionName(node),

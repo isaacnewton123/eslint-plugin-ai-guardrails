@@ -102,6 +102,43 @@ export default defineConfig([
 ])
 `;
 
+const NEXTJS_TS_ESLINT_CONFIG = `import js from '@eslint/js'
+import globals from 'globals'
+import reactHooks from 'eslint-plugin-react-hooks'
+import tseslint from 'typescript-eslint'
+import aiGuardrails from 'eslint-plugin-ai-guardrails'
+import { defineConfig, globalIgnores } from 'eslint/config'
+
+export default defineConfig([
+  globalIgnores(['.next', 'dist', 'build', 'coverage', 'node_modules']),
+
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+
+  aiGuardrails.flatConfigs.recommended,
+
+  {
+    files: ['**/*.{ts,tsx}'],
+    plugins: {
+      'react-hooks': reactHooks,
+    },
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
+      parserOptions: {
+        project: ['./tsconfig.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+    },
+  },
+])
+`;
+
 const VITE_TSCONFIG_BUNDLER_OPTIONS = {
   skipLibCheck: true,
   moduleResolution: 'bundler',
@@ -192,7 +229,7 @@ export default defineConfig({
 `
   },
   nextjs: {
-    eslintConfigMjs: REACT_TS_ESLINT_CONFIG,
+    eslintConfigMjs: NEXTJS_TS_ESLINT_CONFIG,
     packageScripts: getFrameworkScripts('nextjs', 'npm')
   },
   elysia: {

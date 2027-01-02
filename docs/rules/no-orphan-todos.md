@@ -12,10 +12,12 @@ This rule enforces that every TODO-style comment is actionable: linked to an iss
 
 ## What It Checks
 
-Scans **all comments** (line and block) for the configured keywords (default: `TODO`, `FIXME`, `HACK`, case-insensitive) and enforces:
+Scans **all comments** (line and block) for the configured keywords (default: `TODO`, `FIXME`, `HACK`). Uppercase markers match anywhere in a comment, while lowercase markers only match as leading comment tags with punctuation (such as `// todo:` or `// hack(...)`) so normal prose like `// This is a temporary hack for Safari` is not flagged.
 
-- **Reference** (when `requireReference: true`): a URL (`https://...`), issue number (`#123`), Jira/Linear ticket key (`PROJ-123`, `ENG-42`), or a custom `referencePatterns` match
-- **Date** (when `requireDate: true`): a valid date in `YYYY-MM-DD` format
+By default (when both `requireReference` and `requireDate` are omitted), a TODO comment is valid if it includes **either** a tracking reference **or** a valid `YYYY-MM-DD` deadline:
+
+- **Reference**: a URL (`https://...`), issue number (`#123`), Jira/Linear ticket key (`PROJ-123`, `ENG-42`), owner tag (`(@alice)`), or a custom `referencePatterns` match
+- **Date**: a valid date in `YYYY-MM-DD` format (e.g., `TODO(2026-08-01)`)
 - **Expiration** (when `checkExpired: true`): flags any valid `YYYY-MM-DD` deadline strictly before today's UTC date with an `expiredTodo` error (today's date is treated as valid)
 
 ## Editor Suggestions
@@ -24,14 +26,14 @@ For `orphanTodo` violations, this rule provides context-aware ESLint editor sugg
 
 ## Options
 
-| Option              | Type       | Default                     | Description                                                                         |
-| ------------------- | ---------- | --------------------------- | ----------------------------------------------------------------------------------- |
-| `requireReference`  | `boolean`  | `true`                      | Require a URL, `#123` issue, Jira/Linear ticket key (`PROJ-123`), or custom pattern |
-| `requireDate`       | `boolean`  | `false`                     | Require a `YYYY-MM-DD` date                                                         |
-| `dateFormat`        | `string`   | `"YYYY-MM-DD"`              | Expected date format                                                                |
-| `checkExpired`      | `boolean`  | `true`                      | Report TODO comments whose `YYYY-MM-DD` deadline is before today (UTC)              |
-| `referencePatterns` | `string[]` | `[]`                        | Additional regex strings accepted as tracking references                            |
-| `terms`             | `string[]` | `["TODO", "FIXME", "HACK"]` | Case-insensitive keywords to enforce                                                |
+| Option              | Type       | Default                     | Description                                                                                                |
+| ------------------- | ---------- | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `requireReference`  | `boolean`  | omitted (`true` or date)    | Explicitly require a URL, `#123` issue, Jira/Linear ticket key (`PROJ-123`), `(@owner)`, or custom pattern |
+| `requireDate`       | `boolean`  | omitted (ref or `true`)     | Explicitly require a `YYYY-MM-DD` date                                                                     |
+| `dateFormat`        | `string`   | `"YYYY-MM-DD"`              | Expected date format                                                                                       |
+| `checkExpired`      | `boolean`  | `true`                      | Report TODO comments whose `YYYY-MM-DD` deadline is before today (UTC)                                     |
+| `referencePatterns` | `string[]` | `[]`                        | Additional regex strings accepted as tracking references                                                   |
+| `terms`             | `string[]` | `["TODO", "FIXME", "HACK"]` | Keywords to enforce (uppercase markers anywhere, or lowercase leading tags with `:` or `(`)                |
 
 ```json
 {
@@ -54,6 +56,8 @@ For `orphanTodo` violations, this rule provides context-aware ESLint editor sugg
 
 ### ✅ Valid
 
+With default options (`requireReference` and `requireDate` omitted, `checkExpired: true`), every TODO-style comment must include **either** a tracking reference (URL, `#123` issue number, Jira/Linear ticket key such as `ENG-412`, owner tag `(@alice)`, or custom `referencePatterns` match) **or** a valid `YYYY-MM-DD` deadline. Any `YYYY-MM-DD` date that is present must not be in the past:
+
 ```ts
 // TODO: https://github.com/user/repo/issues/42
 const temp = useWorkaround();
@@ -61,10 +65,13 @@ const temp = useWorkaround();
 // FIXME #199: handle null cache state after cold start
 const cache = getOrCreateCache();
 
-// HACK(2026-08-01): temporary workaround for upstream bug
+// HACK(ENG-412): temporary workaround for upstream bug
 const result = legacyApiCall();
 
-// TODO(2027-01-15) #42: migrate to v2 API before deadline
+// HACK(2099-08-01): temporary workaround for upstream bug
+const legacy = legacyFallback();
+
+// TODO(2099-01-15) #42: migrate to v2 API before deadline
 await sendRequest();
 ```
 
@@ -80,7 +87,7 @@ const messy = buildOutput();
 // HACK quick workaround
 const patched = applyPatch();
 
-// todo: fix later (case-insensitive, still caught)
+// todo: fix later (leading lowercase tag with ':', still caught)
 return fallback();
 ```
 
@@ -88,7 +95,13 @@ return fallback();
 
 ### For most teams (default)
 
-Require a reference — every TODO should link to something trackable:
+Accept either a tracking reference or a deadline date:
+
+```json
+["error"]
+```
+
+### Require an issue reference on every TODO
 
 ```json
 ["error", { "requireReference": true }]

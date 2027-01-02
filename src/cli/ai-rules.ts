@@ -24,36 +24,65 @@ const KIRO_FOOTER = `
 <!-- KIRO-INSTRUCTION: Enforce strict comment density and quality compliance across all code generation tasks. -->
 `;
 
+/** Supported CLI target identifiers for generated AI rule files. */
+export const VALID_AI_RULE_PLATFORMS = ['windsurf', 'cursor', 'agents', 'kiro'] as const;
+
+/** Union of supported AI assistant rule platform identifiers. */
+export type AiRulePlatformId = (typeof VALID_AI_RULE_PLATFORMS)[number];
+
+/** Descriptor for one generated AI assistant rule file target. */
+export type AiRulePlatform = {
+  id: AiRulePlatformId;
+  name: string;
+  content: string;
+};
+
 /** Target IDE and agent rule file paths and templates written by init. */
-export const AI_RULE_PLATFORMS = [
+export const AI_RULE_PLATFORMS: readonly AiRulePlatform[] = [
   {
+    id: 'windsurf',
     name: '.windsurf/rules/ai-guardrails.md',
     content: `---\ntrigger: always_on\n---${AI_INSTRUCTION}`
   },
   {
+    id: 'cursor',
     name: '.cursor/rules/ai-guardrails.md',
     content: `---\nalwaysApply: true\n---${AI_INSTRUCTION}`
   },
   {
+    id: 'agents',
     name: '.agents/rules/ai-guardrails.md',
     content: AI_INSTRUCTION.trim()
   },
   {
+    id: 'kiro',
     name: '.kiro/steering/ai-guardrails.md',
     content: `---\ninclusion: always\n---${AI_INSTRUCTION}\n${KIRO_FOOTER}`
   }
 ];
 
-/** Options controlling overwrite behavior when writing AI rule files. */
+/** Filters configured AI rule platforms by optional target IDs. */
+export const getSelectedAiRulePlatforms = (
+  platforms?: readonly AiRulePlatformId[]
+): readonly AiRulePlatform[] => {
+  if (!platforms) {
+    return AI_RULE_PLATFORMS;
+  }
+  const selected = new Set<AiRulePlatformId>(platforms);
+  return AI_RULE_PLATFORMS.filter((platform) => selected.has(platform.id));
+};
+
+/** Options controlling overwrite behavior and targets for AI rule files. */
 export type GenerateAiRulesOptions = {
   force?: boolean;
+  platforms?: readonly AiRulePlatformId[];
 };
 
 /** Writes AI guardrail instruction files for supported IDE rule locations. */
 export const generateAiRules = (cwd: string, options: GenerateAiRulesOptions = {}): void => {
   console.log(c.cyan('\n🤖 Configuring AI assistant guardrails...'));
 
-  for (const platform of AI_RULE_PLATFORMS) {
+  for (const platform of getSelectedAiRulePlatforms(options.platforms)) {
     const exists = fileExists(cwd, platform.name);
     if (exists && !options.force) {
       console.log(c.yellow(`⏭️  Skipped existing ${platform.name} (pass --force to overwrite)`));

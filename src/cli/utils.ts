@@ -46,9 +46,7 @@ const assertSafePathSegments = (rootReal: string, relPath: string): void => {
     try {
       stat = fs.lstatSync(current);
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-        break;
-      }
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') break;
       throw err;
     }
 
@@ -168,6 +166,10 @@ export const readText = (cwd: string, targetPath: string): string => {
   return readFileNoFollow(safePath, relPath);
 };
 
+/** Parses a confined workspace JSON file, throwing on missing or bad JSON. */
+export const readJsonStrict = <T>(cwd: string, targetPath: string): T =>
+  JSON.parse(readText(cwd, targetPath)) as T;
+
 /** Parses a workspace JSON file safely, returning null if missing/invalid. */
 export const readJson = <T>(cwd: string, targetPath: string): T | null => {
   const { safePath, relPath } = resolveSafePath(cwd, targetPath);
@@ -175,9 +177,7 @@ export const readJson = <T>(cwd: string, targetPath: string): T | null => {
     return JSON.parse(readFileNoFollow(safePath, relPath)) as T;
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT' || err instanceof SyntaxError) {
-      return null;
-    }
+    if (code === 'ENOENT' || err instanceof SyntaxError) return null;
     throw err;
   }
 };
@@ -253,9 +253,7 @@ export const removeFileIfExists = (cwd: string, targetPath: string): void => {
 
 /** Copies an existing confined file to a `.bak` sibling before overwriting. */
 export const backupFile = (cwd: string, targetPath: string): string | null => {
-  if (!fileExists(cwd, targetPath)) {
-    return null;
-  }
+  if (!fileExists(cwd, targetPath)) return null;
   const backupPath = `${targetPath}.bak`;
   const content = readText(cwd, targetPath);
   writeText(cwd, backupPath, content);
