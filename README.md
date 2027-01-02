@@ -99,16 +99,39 @@ bun add -d eslint-plugin-ai-guardrails @typescript-eslint/parser
 
 ```bash
 npx eslint-plugin-ai-guardrails init
+# or using the short alias:
+npx ai-guardrails init
 ```
 
-This smart automation CLI will:
+By default, `init` runs in **non-destructive safe mode**:
 
-1. Detect your framework (Vite, Next.js, Elysia, NestJS, etc.) automatically.
-2. Completely configure your project to match the AI-Guardrails standards, replacing legacy configs where necessary.
-3. Add strict `lint`, `typecheck`, and `build` scripts to your `package.json`.
-4. Ensure all required dev dependencies are installed.
-5. Auto-generate strict AI guardrail instructions for `.windsurf`, `.cursor`, `.agents`, and `.kiro`.
-6. Provide a beautiful, interactive terminal experience to guide you through the process.
+1. Detects your framework (**Vite**, **Next.js**, **Elysia**, or **Generic**) and package manager (`npm`, `pnpm`, `yarn`, or `bun`) automatically.
+2. Shows a plan of the detected framework and exact files affected before prompting.
+3. Creates only missing configuration files and **preserves existing** `vite.config.ts`, `tsconfig*.json`, `eslint.config.{js,mjs}`, legacy `.eslintrc*`, and AI rule files — printing copy-paste integration snippets for manual merges.
+4. Adds missing `lint` (with `--max-warnings 0`), `typecheck`, and `build` scripts matching your package manager while **preserving existing `package.json` script keys**.
+5. Installs missing devDependencies and generates AI guardrail instructions for `.windsurf`, `.cursor`, `.agents`, and `.kiro` (when missing).
+
+#### CLI flags
+
+| Flag | Description |
+|------|-------------|
+| `-y`, `--yes` | Skip the interactive confirmation prompt (required for non-interactive shells/CI) |
+| `--dry-run` | Preview all planned creations, skips, backups, script changes, and installs without touching disk |
+| `--force` | Overwrite existing configs, scripts, legacy `.eslintrc*`, and AI rules (creates `.bak` backups first) |
+| `--skip-ai-rules` | Skip generating AI assistant rule files |
+| `--skip-install` | Skip installing missing devDependencies |
+| `-h`, `--help` | Show CLI usage and flag help |
+
+```bash
+# Preview planned changes without modifying files
+npx ai-guardrails init --dry-run
+
+# Run unattended in CI or scripts
+npx ai-guardrails init --yes --skip-ai-rules
+
+# Opt into replacing existing templates (saves .bak backups first)
+npx ai-guardrails init --force
+```
 
 ### ESLint v9 — Flat Config (recommended)
 
@@ -118,6 +141,7 @@ import aiGuardrails from 'eslint-plugin-ai-guardrails';
 
 export default [
   aiGuardrails.flatConfigs.recommended
+  // Also available: aiGuardrails.flatConfigs.relaxed, aiGuardrails.flatConfigs.strict
 ];
 ```
 
@@ -132,16 +156,21 @@ export default [
 }
 ```
 
+Available presets for both ESLint v9 (`flatConfigs`) and ESLint v8 (`extends`):
+- `relaxed`: softer line limits (`500`/`80`) with all rules at `warn`
+- `recommended`: balanced defaults (`300`/`50`, `no-orphan-todos` as `error`)
+- `strict`: tighter limits (`200`/`30`), required TODO deadlines, and all rules at `error`
+
 ---
 
 ## Rules
 
-| Rule | Default | Type | Description |
-|------|---------|------|-------------|
-| [`max-file-lines`](docs/rules/max-file-lines.md) | `warn` | suggestion | Prevent files from exceeding 300 lines |
-| [`max-function-lines`](docs/rules/max-function-lines.md) | `warn` | suggestion | Prevent functions/methods from exceeding 50 lines |
-| [`no-orphan-todos`](docs/rules/no-orphan-todos.md) | `error` | problem | Require `TODO`/`FIXME`/`HACK` to include a tracking reference |
-| [`no-ai-obvious-comments`](docs/rules/no-ai-obvious-comments.md) | `warn` | suggestion | Enforce strict comment density, length, and quality constraints |
+| Rule | Default | Type | Suggestions | Description |
+|------|---------|------|-------------|-------------|
+| [`max-file-lines`](docs/rules/max-file-lines.md) | `warn` | suggestion | No | Prevent files from exceeding 300 lines |
+| [`max-function-lines`](docs/rules/max-function-lines.md) | `warn` | suggestion | No | Prevent functions/methods from exceeding 50 lines |
+| [`no-orphan-todos`](docs/rules/no-orphan-todos.md) | `error` | problem | Yes | Require `TODO`/`FIXME`/`HACK` to include a tracking reference and catch expired deadlines |
+| [`no-ai-obvious-comments`](docs/rules/no-ai-obvious-comments.md) | `warn` | problem | Yes | Enforce configurable comment density, length, and quality constraints |
 
 ### Custom Configuration
 

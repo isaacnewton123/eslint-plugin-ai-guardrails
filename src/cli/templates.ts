@@ -1,3 +1,65 @@
+import type { PackageManager } from './utils';
+
+/** Supported project frameworks with tailored ESLint and script templates. */
+export type Framework = 'vite' | 'nextjs' | 'elysia' | 'generic';
+
+const runScript = (pm: PackageManager, script: string): string => {
+  if (pm === 'yarn') return `yarn ${script}`;
+  return `${pm} run ${script}`;
+};
+
+const execBin = (pm: PackageManager, command: string): string => {
+  if (pm === 'npm') return `npx ${command}`;
+  if (pm === 'pnpm') return `pnpm dlx ${command}`;
+  if (pm === 'yarn') return `yarn dlx ${command}`;
+  return `bunx ${command}`;
+};
+
+/** Builds recommended package.json scripts for a framework and package mgr. */
+export const getFrameworkScripts = (
+  framework: Framework,
+  pm: PackageManager = 'npm'
+): Record<string, string> => {
+  const lintRun = runScript(pm, 'lint');
+  const typecheckRun = runScript(pm, 'typecheck');
+
+  if (framework === 'vite') {
+    return {
+      dev: 'vite',
+      build: `${typecheckRun} && ${lintRun} && vite build`,
+      lint: 'eslint . --max-warnings 0',
+      preview: 'vite preview',
+      typecheck: 'tsc --noEmit'
+    };
+  }
+
+  if (framework === 'nextjs') {
+    return {
+      dev: 'next dev',
+      build: `${lintRun} && ${typecheckRun} && next build`,
+      start: 'next start',
+      lint: 'eslint . --max-warnings 0',
+      'lint:watch': execBin(pm, 'nodemon --exec "eslint . --max-warnings 0" --ext ts,tsx'),
+      typecheck: 'tsc --noEmit'
+    };
+  }
+
+  if (framework === 'elysia') {
+    return {
+      test: 'echo "Error: no test specified" && exit 1',
+      dev: pm === 'bun' ? 'bun run --watch src/index.ts' : 'node --watch src/index.ts',
+      lint: 'eslint . --max-warnings 0',
+      typecheck: 'tsc --noEmit',
+      build: `${lintRun} && ${typecheckRun}`
+    };
+  }
+
+  return {
+    lint: 'eslint . --max-warnings 0',
+    typecheck: 'tsc --noEmit'
+  };
+};
+
 const REACT_TS_ESLINT_CONFIG = `import js from '@eslint/js'
 import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
@@ -88,7 +150,7 @@ export default defineConfig({
         tsconfigPath: './tsconfig.app.json',
       },
       eslint: {
-        lintCommand: 'eslint "./src/**/*.{ts,tsx}"',
+        lintCommand: 'eslint "./src/**/*.{ts,tsx}" --max-warnings 0',
         useFlatConfig: true,
       }
     }),
@@ -96,13 +158,7 @@ export default defineConfig({
 })
 `,
     eslintConfigJs: REACT_TS_ESLINT_CONFIG,
-    packageScripts: {
-      dev: "vite",
-      build: "bun run typecheck && bun run lint && vite build",
-      lint: "eslint .",
-      preview: "vite preview",
-      typecheck: "tsc --noEmit"
-    },
+    packageScripts: getFrameworkScripts('vite', 'npm'),
     tsconfigAppJson: {
       compilerOptions: createViteCompilerOptions({
         tsBuildInfoFile: './node_modules/.tmp/tsconfig.app.tsbuildinfo',
@@ -137,14 +193,7 @@ export default defineConfig({
   },
   nextjs: {
     eslintConfigMjs: REACT_TS_ESLINT_CONFIG,
-    packageScripts: {
-      dev: "next dev",
-      build: "bun run lint && bun run typecheck && next build",
-      start: "next start",
-      lint: "eslint .",
-      "lint:watch": "bunx nodemon --exec \"eslint .\" --ext ts,tsx",
-      typecheck: "tsc --noEmit"
-    }
+    packageScripts: getFrameworkScripts('nextjs', 'npm')
   },
   elysia: {
     eslintConfigMjs: `import tseslint from 'typescript-eslint'
@@ -156,15 +205,17 @@ export default [
   aiGuardrails.flatConfigs.recommended
 ]
 `,
-    packageScripts: {
-      test: "echo \"Error: no test specified\" && exit 1",
-      dev: "bun run --watch src/index.ts",
-      lint: "eslint . --max-warnings 0",
-      typecheck: "tsc --noEmit",
-      build: "bun run lint && bun run typecheck"
-    }
+    packageScripts: getFrameworkScripts('elysia', 'bun')
   },
   generic: {
-    eslintConfigAppend: `\n// Inserted by AI-Guardrails\nimport aiGuardrails from 'eslint-plugin-ai-guardrails';\n\nexport default [\n  // ... existing config\n  aiGuardrails.flatConfigs.recommended,\n];\n`
+    eslintConfigSnippet: `// Add this import at the top of your ESLint flat config:
+import aiGuardrails from 'eslint-plugin-ai-guardrails';
+
+// Then include aiGuardrails.flatConfigs.recommended in your exported array:
+export default [
+  // ...your existing config entries,
+  aiGuardrails.flatConfigs.recommended,
+];
+`
   }
 };

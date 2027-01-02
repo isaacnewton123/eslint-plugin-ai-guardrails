@@ -19,6 +19,9 @@ export type DetectedProject = {
   isElysia: boolean;
 };
 
+/** Supported Node.js package managers detected by the CLI. */
+export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
+
 const isPathInside = (root: string, candidate: string): boolean => {
   const rel = path.relative(root, candidate);
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
@@ -248,18 +251,29 @@ export const removeFileIfExists = (cwd: string, targetPath: string): void => {
   fs.unlinkSync(safePath);
 };
 
+/** Copies an existing confined file to a `.bak` sibling before overwriting. */
+export const backupFile = (cwd: string, targetPath: string): string | null => {
+  if (!fileExists(cwd, targetPath)) {
+    return null;
+  }
+  const backupPath = `${targetPath}.bak`;
+  const content = readText(cwd, targetPath);
+  writeText(cwd, backupPath, content);
+  return backupPath;
+};
+
 /** Infers whether the workspace uses Vite, Next.js, or Elysia/Bun. */
 export const detectProject = (cwd: string, pkg: PackageJson): DetectedProject => {
   const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
   return {
     isVite: Boolean(deps.vite) || fileExists(cwd, 'vite.config.ts'),
     isNext: Boolean(deps.next),
-    isElysia: Boolean(deps.elysia) || fileExists(cwd, 'bun.lock') || fileExists(cwd, 'bun.lockb'),
+    isElysia: Boolean(deps.elysia),
   };
 };
 
 /** Detects the active workspace package manager from lockfile presence. */
-export const detectPackageManager = (cwd: string): 'npm' | 'pnpm' | 'yarn' | 'bun' => {
+export const detectPackageManager = (cwd: string): PackageManager => {
   if (fileExists(cwd, 'pnpm-lock.yaml')) return 'pnpm';
   if (fileExists(cwd, 'yarn.lock')) return 'yarn';
   if (fileExists(cwd, 'bun.lockb') || fileExists(cwd, 'bun.lock')) return 'bun';
@@ -284,21 +298,48 @@ const getInstalledDeps = (pkg: PackageJson): Set<string> => {
   return installed;
 };
 
-/** Installs missing peer and framework devDependencies via the detected PM. */
-export const ensureDeps = (cwd: string, pkg: PackageJson, pm: string, additionalDevDeps: string[] = []): void => {
-  const required = ['eslint', 'eslint-plugin-ai-guardrails', '@typescript-eslint/parser', 'typescript', 'typescript-eslint', ...additionalDevDeps];
+const BASE_REQUIRED_DEV_DEPS = [
+  'eslint',
+  'eslint-plugin-ai-guardrails',
+  '@typescript-eslint/parser',
+  'typescript',
+  'typescript-eslint'
+];
+
+/** Returns required devDependencies not yet listed in package.json. */
+export const getMissingDeps = (pkg: PackageJson, additionalDevDeps: string[] = []): string[] => {
+  const required = [...BASE_REQUIRED_DEV_DEPS, ...additionalDevDeps];
   const installed = getInstalledDeps(pkg);
-  const missing = required.filter((name) => !installed.has(name));
+  return required.filter((name) => !installed.has(name));
+};
 
-  if (missing.length === 0) return;
-
-  console.log(c.cyan(`Installing missing dependencies: ${missing.join(', ')}...`));
-  const installArgsByPm: Record<string, string[]> = {
+/** Builds CLI arguments to install devDependencies for a package manager. */
+export const getInstallArgs = (pm: PackageManager, missing: string[]): string[] => {
+  const installArgsByPm: Record<PackageManager, string[]> = {
     npm: ['install', '--save-dev', ...missing],
     pnpm: ['add', '-D', ...missing],
     yarn: ['add', '-D', ...missing],
     bun: ['add', '-d', ...missing]
   };
+  return installArgsByPm[pm];
+};
 
-  runCommand(cwd, pm, installArgsByPm[pm]);
+/** Formats a printable install command for missing dependencies, or null. */
+export const formatInstallCommand = (pm: PackageManager, missing: string[]): string | null => {
+  if (missing.length === 0) return null;
+  return `${pm} ${getInstallArgs(pm, missing).join(' ')}`;
+};
+
+/** Installs missing peer and framework devDependencies via the detected PM. */
+export const ensureDeps = (
+  cwd: string,
+  pkg: PackageJson,
+  pm: PackageManager,
+  additionalDevDeps: string[] = []
+): void => {
+  const missing = getMissingDeps(pkg, additionalDevDeps);
+  if (missing.length === 0) return;
+
+  console.log(c.cyan(`Installing missing dependencies: ${missing.join(', ')}...`));
+  runCommand(cwd, pm, getInstallArgs(pm, missing));
 };

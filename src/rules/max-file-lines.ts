@@ -1,4 +1,5 @@
 import { TSESLint } from '@typescript-eslint/utils';
+import { getRuleDocUrl } from './utils/docs-url';
 import { countEffectiveLines } from './utils/effective-lines';
 import { resolveSourceCode } from './utils/source-code';
 
@@ -22,7 +23,8 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
   meta: {
     type: 'suggestion',
     docs: {
-      description: 'Prevent files from becoming too large (god files).'
+      description: 'Prevent files from becoming too large (god files).',
+      url: getRuleDocUrl('max-file-lines')
     },
     schema: [
       {

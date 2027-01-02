@@ -30,7 +30,7 @@ const dmtsContent = [
   '',
   '/** All ESLint rule modules provided by eslint-plugin-ai-guardrails. */',
   'export declare const rules: typeof CjsIndex.rules;',
-  '/** Legacy ESLint v8 configs (extends: "plugin:ai-guardrails/recommended"). */',
+  '/** Legacy ESLint v8 configs (relaxed, recommended, strict). */',
   'export declare const configs: typeof CjsIndex.configs;',
   '/** ESLint v9 flat configs with lazy `@typescript-eslint/parser` loading. */',
   'export declare const flatConfigs: typeof CjsIndex.flatConfigs;',
