@@ -23,6 +23,9 @@ src/
     ai-rules.ts             # Scaffolding logic for .cursorrules / .windsurfrules
     colors.ts               # ANSI terminal color helpers
     json.ts                 # `JsonPrimitive` / `JsonValue` type aliases
+docs/
+  decisions/                # Architecture Decision Records (ADRs) — see docs/decisions/README.md
+  rules/                    # Individual rule documentation
 tests/                      # Jest test suite
 ```
 
@@ -82,5 +85,6 @@ Running `npm install` automatically sets up Git hooks via Husky (`prepare` scrip
 ## PR Guidelines
 
 - Write tests for new rules or CLI logic.
+- Record significant architectural decisions (new presets, compatibility changes, build/packaging changes, security constraints, or rule design trade-offs) by adding a numbered ADR in [`docs/decisions/`](docs/decisions/README.md) using [`docs/decisions/0000-template.md`](docs/decisions/0000-template.md).
 - Keep PRs focused on a single issue or feature.
 - Run the full local verification suite above (all 7 checks). If they pass, you're ready to submit!

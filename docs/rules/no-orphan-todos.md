@@ -54,6 +54,8 @@ For `orphanTodo` violations, this rule provides context-aware ESLint editor sugg
 
 ### ✅ Valid
 
+With default options (`requireReference: true`, `requireDate: false`, `checkExpired: true`), every TODO-style comment must include a URL, `#123` issue number, Jira/Linear ticket key (such as `ENG-412`), or custom `referencePatterns` match. Any `YYYY-MM-DD` date that is present must not be in the past:
+
 ```ts
 // TODO: https://github.com/user/repo/issues/42
 const temp = useWorkaround();
@@ -61,11 +63,20 @@ const temp = useWorkaround();
 // FIXME #199: handle null cache state after cold start
 const cache = getOrCreateCache();
 
-// HACK(2026-08-01): temporary workaround for upstream bug
+// HACK(ENG-412): temporary workaround for upstream bug
 const result = legacyApiCall();
 
-// TODO(2027-01-15) #42: migrate to v2 API before deadline
+// TODO(2099-01-15) #42: migrate to v2 API before deadline
 await sendRequest();
+```
+
+### ✅ Valid (date-only with custom options)
+
+To allow date-only deadlines without an issue reference, configure `{ "requireReference": false, "requireDate": true }`:
+
+```ts
+// HACK(2099-08-01): temporary workaround for upstream bug
+const result = legacyApiCall();
 ```
 
 ### ❌ Invalid
