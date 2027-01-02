@@ -1,7 +1,7 @@
 # eslint-plugin-ai-guardrails
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/isaacnewton123/ai-guardrails/refs/heads/main/public/og-image.webp" alt="AI Guardrails Logo" width="200" />
+  <img src="https://raw.githubusercontent.com/isaacnewton123/ai-guardrails-website/refs/heads/main/public/logo.webp" alt="AI Guardrails Logo" width="200" />
 </p>
 
 #
