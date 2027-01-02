@@ -155,9 +155,10 @@ const plugin: PluginWithMeta = Object.assign(pluginBase, {
 });
 
 /**
- * ESLint plugin for v8 legacy and v9 flat configs with lazy parser loading.
+ * ESLint plugin for v8 legacy and v9/v10 flat configs with lazy parser
+ * loading.
  */
 export default plugin;
 
-/** ESLint v9 flat configs with lazy `@typescript-eslint/parser` loading. */
+/** ESLint v9/v10 flat configs with lazy parser loading. */
 export const flatConfigs = plugin.flatConfigs;

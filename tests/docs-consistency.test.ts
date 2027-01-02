@@ -4,11 +4,17 @@ import { Linter } from 'eslint';
 import * as tseslintParser from '@typescript-eslint/parser';
 import plugin, { rules } from '../src/index';
 import { RECOMMENDED_RULES } from '../src/configs/presets';
+import { formatUsage } from '../src/cli/options';
+import { VALID_AI_TOOLS } from '../src/cli/ai-rules';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
+const PACKAGE_JSON_PATH = path.join(REPO_ROOT, 'package.json');
 const README_PATH = path.join(REPO_ROOT, 'README.md');
-const RULES_DOCS_DIR = path.join(REPO_ROOT, 'docs', 'rules');
-const DECISIONS_DIR = path.join(REPO_ROOT, 'docs', 'decisions');
+const DOCS_DIR = path.join(REPO_ROOT, 'docs');
+const CONFIGURATION_DOC_PATH = path.join(DOCS_DIR, 'configuration.md');
+const TROUBLESHOOTING_DOC_PATH = path.join(DOCS_DIR, 'troubleshooting.md');
+const RULES_DOCS_DIR = path.join(DOCS_DIR, 'rules');
+const DECISIONS_DIR = path.join(DOCS_DIR, 'decisions');
 const DECISIONS_README_PATH = path.join(DECISIONS_DIR, 'README.md');
 
 type RuleName = keyof typeof rules;
@@ -188,6 +194,105 @@ const parseReadmeRulesTable = (readme: string): ReadmeRuleRow[] => {
   return rows;
 };
 
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+
+const getRuleSchemaOptions = (ruleName: RuleName): string[] => {
+  const rule = rules[ruleName];
+  const schemaEntry = Array.isArray(rule.meta.schema) ? rule.meta.schema[0] : rule.meta.schema;
+  return schemaEntry &&
+    typeof schemaEntry === 'object' &&
+    'properties' in schemaEntry &&
+    schemaEntry.properties &&
+    typeof schemaEntry.properties === 'object'
+    ? Object.keys(schemaEntry.properties)
+    : [];
+};
+
+const extractUsageCommands = (usage: string): string[] => {
+  const lines = usage.split(/\r?\n/u);
+  const commandsIdx = lines.findIndex((line) => line.trim() === 'Commands:');
+  if (commandsIdx === -1) {
+    throw new Error('Could not find "Commands:" section in formatUsage() output');
+  }
+
+  const commands: string[] = [];
+  for (const line of lines.slice(commandsIdx + 1)) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      break;
+    }
+    const commandName = trimmed.split(/\s{2,}/u)[0].trim();
+    if (commandName) {
+      commands.push(commandName);
+    }
+  }
+
+  return Array.from(new Set(commands));
+};
+
+const extractUsageFlags = (usage: string): string[] => {
+  const lines = usage.split(/\r?\n/u);
+  const optionsIdx = lines.findIndex((line) => line.trim() === 'Options:');
+  if (optionsIdx === -1) {
+    throw new Error('Could not find "Options:" section in formatUsage() output');
+  }
+
+  const flags: string[] = [];
+  for (const line of lines.slice(optionsIdx + 1)) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      continue;
+    }
+    const flagColumn = trimmed.split(/\s{2,}/u)[0];
+    const matches = flagColumn.match(/(?:--[a-z0-9-]+|-[a-zA-Z])(?=\s|,|$)/gu);
+    if (matches) {
+      flags.push(...matches);
+    }
+  }
+
+  return Array.from(new Set(flags));
+};
+
+const extractPeerDependencyMajors = (range: string): string[] => {
+  const majors: string[] = [];
+  const regex = /\b(\d+)\.\d+\.\d+/gu;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(range)) !== null) {
+    majors.push(match[1]);
+  }
+  return Array.from(new Set(majors));
+};
+
+const extractMarkdownSection = (markdown: string, level: number, heading: string): string => {
+  const hashes = '#'.repeat(level);
+  const escapedHeading = escapeRegExp(heading);
+  const sectionRegex = new RegExp(
+    `^${hashes}\\s+${escapedHeading}\\s*\\r?\\n([\\s\\S]*?)(?=^#{1,${level}}\\s|(?![\\s\\S]))`,
+    'mu'
+  );
+  const match = sectionRegex.exec(markdown);
+  if (!match) {
+    throw new Error(`Could not find "${hashes} ${heading}" section`);
+  }
+  return match[1];
+};
+
+const collectMarkdownFiles = (dir: string): string[] => {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const files: string[] = [];
+
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...collectMarkdownFiles(fullPath));
+    } else if (entry.isFile() && entry.name.endsWith('.md')) {
+      files.push(fullPath);
+    }
+  }
+
+  return files.sort();
+};
+
 const parseRelativeMarkdownLinks = (markdown: string): string[] => {
   const nonCode = stripFencedCodeBlocks(markdown);
   const links: string[] = [];
@@ -260,6 +365,11 @@ const extractAdrStatus = (markdown: string, fileName: string): string => {
 
 describe('documentation consistency', () => {
   const readmeContent = fs.readFileSync(README_PATH, 'utf8');
+  const configurationDocContent = fs.readFileSync(CONFIGURATION_DOC_PATH, 'utf8');
+  const troubleshootingDocContent = fs.readFileSync(TROUBLESHOOTING_DOC_PATH, 'utf8');
+  const packageJson = JSON.parse(fs.readFileSync(PACKAGE_JSON_PATH, 'utf8')) as {
+    peerDependencies?: { eslint?: string };
+  };
 
   it('matches README.md rules table metadata against live rule exports and recommended config', () => {
     const rows = parseReadmeRulesTable(readmeContent);
@@ -300,18 +410,10 @@ describe('documentation consistency', () => {
         expect(headerMatch?.[0]).toContain('**Suggestions**: Yes');
       }
 
-      const schemaEntry = Array.isArray(rule.meta.schema) ? rule.meta.schema[0] : rule.meta.schema;
-      const schemaProperties =
-        schemaEntry &&
-        typeof schemaEntry === 'object' &&
-        'properties' in schemaEntry &&
-        schemaEntry.properties &&
-        typeof schemaEntry.properties === 'object'
-          ? Object.keys(schemaEntry.properties)
-          : [];
+      const schemaProperties = getRuleSchemaOptions(ruleName);
 
       for (const optionName of schemaProperties) {
-        const escapedOption = optionName.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+        const escapedOption = escapeRegExp(optionName);
         expect(docContent).toMatch(new RegExp(`^\\|\\s*\`${escapedOption}\`\\s*\\|`, 'mu'));
       }
     }
@@ -382,29 +484,125 @@ describe('documentation consistency', () => {
     }
   });
 
-  it('resolves all relative links and heading anchors in README.md and docs/decisions/README.md', () => {
-    const filesToCheck = [README_PATH, DECISIONS_README_PATH];
+  it('documents every CLI command and flag from formatUsage() in README.md and docs/configuration.md', () => {
+    const usage = formatUsage();
+    const commands = extractUsageCommands(usage);
+    expect(commands.length).toBeGreaterThan(0);
+
+    for (const command of commands) {
+      const commandPattern = new RegExp(`ai-guardrails\\s+${escapeRegExp(command)}\\b`, 'u');
+      expect(readmeContent).toMatch(commandPattern);
+      expect(configurationDocContent).toMatch(commandPattern);
+    }
+
+    const flags = extractUsageFlags(usage);
+    expect(flags.length).toBeGreaterThan(0);
+
+    for (const flag of flags) {
+      const flagPattern = new RegExp(`\`${escapeRegExp(flag)}(?:\\s+<[^>]+>)?\``, 'u');
+      expect(readmeContent).toMatch(flagPattern);
+      expect(configurationDocContent).toMatch(flagPattern);
+    }
+  });
+
+  it('documents every peerDependencies.eslint major version in README.md badge, compatibility table, and docs/troubleshooting.md', () => {
+    const eslintRange = packageJson.peerDependencies?.eslint ?? '';
+    const majors = extractPeerDependencyMajors(eslintRange);
+    expect(majors.length).toBeGreaterThan(0);
+
+    const badgeMatch = /^\[!\[eslint\]\(([^)]+)\)\]/mu.exec(readmeContent);
+    expect(badgeMatch).not.toBeNull();
+    const decodedBadgeUrl = decodeURIComponent(badgeMatch?.[1] ?? '');
+
+    const compatibilitySection = extractMarkdownSection(readmeContent, 2, 'Compatibility');
+    const eslintRowMatch = /^\|\s*\*\*ESLint\*\*\s*\|([^|]+)\|/mu.exec(compatibilitySection);
+    expect(eslintRowMatch).not.toBeNull();
+    const eslintRowVersions = eslintRowMatch?.[1] ?? '';
+
+    const peerDepSection = extractMarkdownSection(
+      troubleshootingDocContent,
+      2,
+      'Peer dependency warnings during `npm install`'
+    );
+
+    for (const major of majors) {
+      const versionWord = new RegExp(`\\bv${escapeRegExp(major)}\\b`, 'u');
+      expect(decodedBadgeUrl).toMatch(versionWord);
+      expect(eslintRowVersions).toContain(`v${major}.x`);
+      expect(peerDepSection).toMatch(versionWord);
+    }
+  });
+
+  it('documents every live rule schema option in docs/configuration.md under its rule heading', () => {
+    for (const ruleName of RULE_NAMES) {
+      const ruleSection = extractMarkdownSection(configurationDocContent, 3, `\`${ruleName}\``);
+      const schemaProperties = getRuleSchemaOptions(ruleName);
+      expect(schemaProperties.length).toBeGreaterThan(0);
+
+      for (const optionName of schemaProperties) {
+        const escapedOption = escapeRegExp(optionName);
+        expect(ruleSection).toMatch(new RegExp(`^\\|\\s*\`${escapedOption}\`\\s*\\|`, 'mu'));
+      }
+    }
+  });
+
+  it('documents every VALID_AI_TOOLS identifier in README.md and docs/configuration.md', () => {
+    expect(VALID_AI_TOOLS.length).toBeGreaterThan(0);
+
+    for (const tool of VALID_AI_TOOLS) {
+      const toolPattern = new RegExp(`\`${escapeRegExp(tool)}\``, 'u');
+      expect(readmeContent).toMatch(toolPattern);
+      expect(configurationDocContent).toMatch(toolPattern);
+    }
+  });
+
+  it('resolves all relative links and heading anchors in README.md and docs/**/*.md', () => {
+    const docsFiles = collectMarkdownFiles(DOCS_DIR);
+    expect(docsFiles.length).toBeGreaterThan(0);
+    const filesToCheck = [README_PATH, ...docsFiles];
+    let totalLinksChecked = 0;
 
     for (const sourceFile of filesToCheck) {
       const content = fs.readFileSync(sourceFile, 'utf8');
       const links = parseRelativeMarkdownLinks(content);
-      expect(links.length).toBeGreaterThan(0);
+      if (sourceFile === README_PATH || sourceFile === DECISIONS_README_PATH) {
+        expect(links.length).toBeGreaterThan(0);
+      }
 
       for (const href of links) {
+        totalLinksChecked += 1;
         const [rawFilePart, fragment] = href.split('#');
         const targetPath = rawFilePart
           ? path.resolve(path.dirname(sourceFile), rawFilePart)
           : sourceFile;
 
-        expect(fs.existsSync(targetPath)).toBe(true);
+        expect({
+          sourceFile: path.relative(REPO_ROOT, sourceFile),
+          href,
+          exists: fs.existsSync(targetPath)
+        }).toEqual({
+          sourceFile: path.relative(REPO_ROOT, sourceFile),
+          href,
+          exists: true
+        });
 
         if (fragment) {
           const targetContent = fs.readFileSync(targetPath, 'utf8');
           const slugs = extractHeadingSlugs(targetContent);
-          expect(slugs.has(fragment)).toBe(true);
+          expect({
+            sourceFile: path.relative(REPO_ROOT, sourceFile),
+            href,
+            hasAnchor: slugs.has(fragment)
+          }).toEqual({
+            sourceFile: path.relative(REPO_ROOT, sourceFile),
+            href,
+            hasAnchor: true
+          });
         }
       }
     }
+
+    expect(totalLinksChecked).toBeGreaterThan(0);
   });
 
   it('indexes every numbered ADR file in docs/decisions/README.md with matching status', () => {

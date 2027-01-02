@@ -36,7 +36,7 @@ npm install --save-dev @typescript-eslint/parser
 
 **Check 1**: Verify the files match the glob pattern. The recommended config only applies to `**/*.{ts,tsx,mts,cts}`. JavaScript files are excluded by design.
 
-**Check 2**: For ESLint v9 flat config, make sure `eslint.config.mjs`/`eslint.config.js` (not `.eslintrc`) is being used. ESLint v9 ignores `.eslintrc` files.
+**Check 2**: For ESLint v9 / v10 flat config, make sure `eslint.config.mjs`/`eslint.config.js` (not `.eslintrc`) is being used. ESLint v9 and v10 ignore `.eslintrc` files.
 
 **Check 3**: For ESLint v8, make sure you have `"parser": "@typescript-eslint/parser"` in your config.
 
@@ -46,17 +46,23 @@ npm install --save-dev @typescript-eslint/parser
 
 No — by default, `npx eslint-plugin-ai-guardrails init` (and its `npx ai-guardrails init` alias) runs in **non-destructive safe mode**:
 
-- Existing `vite.config.ts`, `tsconfig*.json`, `eslint.config.{js,mjs}`, legacy `.eslintrc*`, and AI rule files are **preserved** untouched across **Vite**, **Next.js**, **Elysia**, and **Generic** setups.
+- Existing `vite.config.ts`, `tsconfig*.json`, legacy `.eslintrc*`, and custom AI rule files are **preserved** untouched across **Vite**, **Next.js**, **Elysia**, and **Generic** setups.
+- For existing ESLint flat configs (`eslint.config.{js,mjs,cjs,ts,mts,cts}`), `init` safely **AST-merges** `eslint-plugin-ai-guardrails` (creating a `.bak` backup and preserving user rules and comments), or skips and prints format-matched copy-paste integration snippets when dynamic syntax cannot be safely merged.
 - Existing `package.json` script keys are **preserved**; only missing scripts (using your detected package manager and `--max-warnings 0`) are added.
-- For any skipped config files (including an existing generic `eslint.config.js` / `eslint.config.mjs`), the CLI prints copy-paste integration snippets so you can merge changes safely without corrupting existing exports.
-- Before making any changes, the CLI displays the detected framework and exact files affected and prompts `Proceed? (y/n)`.
+- Active AI assistants are auto-detected from repository markers (`AGENTS.md`, `CLAUDE.md`/`.claude/`, `.github/copilot-instructions.md`/`.github/instructions/`, `.cursor/`, `.windsurf/`, `.kiro/`), defaulting to root `AGENTS.md` when none are found. Shared and managed files are safely updated using managed markers, while custom dedicated files are preserved unless `--force` is passed.
+- Before making any changes, the CLI displays the detected framework, resolved config format, and exact files affected and prompts `Proceed? (y/n)`.
 
-Useful flags:
+Useful commands and flags:
 
 - Preview changes without writing to disk or installing packages: `npx ai-guardrails init --dry-run`
 - Run in CI or non-interactive shells without blocking on stdin: `npx ai-guardrails init --yes` (without `--yes`, non-interactive EOF stdin exits cleanly with usage instructions)
 - Opt into replacing existing configs/scripts/AI rules (automatically creates `.bak` backups first): `npx ai-guardrails init --force`
+- Override framework or ESLint config format (`auto`, `esm`, `cjs`, `ts`, `js`, `mjs`, `mts`, `cts`): `npx ai-guardrails init --framework nextjs --config-format ts`
+- Target specific AI tools (`agents`, `claude`, `copilot`, `cursor`, `windsurf`, `kiro`, or `all`): `npx ai-guardrails init --ai-tools cursor,claude`
+- Select an ESLint and AI guardrails preset (`relaxed`, `recommended`, or `strict`): `npx ai-guardrails init --preset strict`
+- Sync AI assistant rule files later without touching scripts or dependencies: `npx ai-guardrails sync --preset strict`
 - Skip AI rule files or dependency installation: `--skip-ai-rules`, `--skip-install`
+- Show installed CLI version or usage help: `-v`/`--version`, `-h`/`--help`
 
 ---
 
@@ -84,12 +90,12 @@ And gate your build on lint:
 
 ---
 
-## ESLint v9 flat config: "Key 'plugins' is not an array"
+## ESLint v9 / v10 flat config: "Key 'plugins' is not an array"
 
-You may be mixing ESLint v8 config syntax with v9 flat config. In flat config:
+You may be mixing ESLint v8 config syntax with v9 / v10 flat config. In flat config:
 
 - ❌ `plugins: ["ai-guardrails"]` (v8 string array)
-- ✅ `plugins: { "ai-guardrails": aiGuardrails }` (v9 object)
+- ✅ `plugins: { "ai-guardrails": aiGuardrails }` (v9 / v10 object)
 
 Use `aiGuardrails.flatConfigs.recommended` which handles this automatically.
 
@@ -103,7 +109,7 @@ If you see peer dependency warnings like:
 npm warn peer dep missing: eslint@^8.0.0, required by eslint-plugin-ai-guardrails
 ```
 
-This is normal — the plugin supports both ESLint v8 and v9 via a flexible peer dependency range. As long as you have one of the supported versions installed, everything will work.
+This is normal — the plugin supports ESLint v8, v9, and v10 via a flexible peer dependency range. As long as you have one of the supported versions installed, everything will work.
 
 ---
 

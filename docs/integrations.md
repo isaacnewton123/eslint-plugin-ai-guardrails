@@ -1,6 +1,6 @@
 # Integrations
 
-> **🚀 Quick Setup**: Run `npx eslint-plugin-ai-guardrails init` (or `npx ai-guardrails init`) to detect your framework and package manager (`npm`, `pnpm`, `yarn`, or `bun`). By default it runs non-destructively — creating only missing files, preserving existing configs and `package.json` scripts, generating `lint` scripts with `--max-warnings 0`, and printing copy-paste snippets for manual merges. Use `--dry-run` to preview, `--yes` for non-interactive runs, `--force` to back up (`.bak`) and overwrite existing files, `--skip-ai-rules`, or `--skip-install`.
+> **🚀 Quick Setup**: Run `npx eslint-plugin-ai-guardrails init` (or `npx ai-guardrails init`) to detect your framework, package manager (`npm`, `pnpm`, `yarn`, or `bun`), and active AI assistants (`agents`, `claude`, `copilot`, `cursor`, `windsurf`, `kiro`, defaulting to `AGENTS.md`). By default it runs non-destructively — creating only missing files, preserving existing configs and `package.json` scripts, safely merging shared AI rule files, generating `lint` scripts with `--max-warnings 0`, and printing copy-paste snippets for manual merges. Use `--dry-run` to preview, `--yes` for non-interactive runs, `--force` to back up (`.bak`) and overwrite existing files, `--ai-tools <list>` to target specific AI assistants (`all` or comma-separated IDs), `--preset <name>` (`relaxed`, `recommended`, or `strict`), `--skip-ai-rules`, `--skip-install`, `-v`/`--version`, or `-h`/`--help`.
 
 ---
 
@@ -59,7 +59,7 @@ export default defineConfig({
 
 ## ⭐ Next.js + TypeScript
 
-Next.js 13+ supports ESLint v9 flat config natively.
+Next.js 13+ supports ESLint v9 / v10 flat config natively.
 
 **ESLint config** (`eslint.config.mjs`):
 
@@ -162,13 +162,13 @@ Express projects using ESLint v8 can use the legacy `.eslintrc` config.
 }
 ```
 
-> **Migrating to ESLint v9?** Replace `.eslintrc.json` with an `eslint.config.mjs` that uses `aiGuardrails.flatConfigs.recommended` (see Vite or NestJS examples above).
+> **Migrating to ESLint v9 / v10?** Replace `.eslintrc.json` with an `eslint.config.mjs` that uses `aiGuardrails.flatConfigs.recommended` (see Vite or NestJS examples above).
 
 ---
 
 ## ⭐ Elysia / Hono / Bun + TypeScript
 
-Bun-based backends (Elysia, Hono) work with ESLint v9 flat config. The `init` CLI detects **Elysia** when `elysia` is listed in `package.json` dependencies; other Bun projects (such as Hono) use the generic setup while still detecting `bun` from `bun.lock`/`bun.lockb` for script generation and dependency installation.
+Bun-based backends (Elysia, Hono) work with ESLint v9 / v10 flat config. The `init` CLI detects **Elysia** when `elysia` is listed in `package.json` dependencies; other Bun projects (such as Hono) use the generic setup while still detecting `bun` from `bun.lock`/`bun.lockb` for script generation and dependency installation.
 
 **ESLint config** (`eslint.config.mjs`):
 
@@ -200,7 +200,7 @@ export default [
 
 ## SvelteKit + TypeScript
 
-SvelteKit projects using ESLint v9 flat config:
+SvelteKit projects using ESLint v9 / v10 flat config:
 
 **ESLint config** (`eslint.config.mjs`):
 
