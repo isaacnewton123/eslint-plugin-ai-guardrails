@@ -24,15 +24,20 @@ const KIRO_FOOTER = `
 <!-- KIRO-INSTRUCTION: Enforce strict comment density and quality compliance across all code generation tasks. -->
 `;
 
+/** Supported CLI target identifiers for generated AI rule files. */
 export const VALID_AI_RULE_PLATFORMS = ['windsurf', 'cursor', 'agents', 'kiro'] as const;
+
+/** Union of supported AI assistant rule platform identifiers. */
 export type AiRulePlatformId = (typeof VALID_AI_RULE_PLATFORMS)[number];
 
+/** Descriptor for one generated AI assistant rule file target. */
 export type AiRulePlatform = {
   id: AiRulePlatformId;
   name: string;
   content: string;
 };
 
+/** Target IDE and agent rule file paths and templates written by init. */
 export const AI_RULE_PLATFORMS: readonly AiRulePlatform[] = [
   {
     id: 'windsurf',
@@ -56,6 +61,7 @@ export const AI_RULE_PLATFORMS: readonly AiRulePlatform[] = [
   }
 ];
 
+/** Filters configured AI rule platforms by optional target IDs. */
 export const getSelectedAiRulePlatforms = (
   platforms?: readonly AiRulePlatformId[]
 ): readonly AiRulePlatform[] => {
@@ -66,11 +72,13 @@ export const getSelectedAiRulePlatforms = (
   return AI_RULE_PLATFORMS.filter((platform) => selected.has(platform.id));
 };
 
+/** Options controlling overwrite behavior and targets for AI rule files. */
 export type GenerateAiRulesOptions = {
   force?: boolean;
   platforms?: readonly AiRulePlatformId[];
 };
 
+/** Writes AI guardrail instruction files for supported IDE rule locations. */
 export const generateAiRules = (cwd: string, options: GenerateAiRulesOptions = {}): void => {
   console.log(c.cyan('\n🤖 Configuring AI assistant guardrails...'));
 

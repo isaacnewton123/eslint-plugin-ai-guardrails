@@ -1,5 +1,6 @@
 import type { PackageManager } from './utils';
 
+/** Supported project frameworks with tailored ESLint and script templates. */
 export type Framework = 'vite' | 'nextjs' | 'elysia' | 'generic';
 
 const runScript = (pm: PackageManager, script: string): string => {
@@ -14,6 +15,7 @@ const execBin = (pm: PackageManager, command: string): string => {
   return `bunx ${command}`;
 };
 
+/** Builds recommended package.json scripts for a framework and package mgr. */
 export const getFrameworkScripts = (
   framework: Framework,
   pm: PackageManager = 'npm'
@@ -170,6 +172,7 @@ const createViteCompilerOptions = (options: {
   ...VITE_TSCONFIG_STRICT_OPTIONS
 });
 
+/** Framework-specific ESLint, tsconfig, and script templates for CLI init. */
 export const TPLS = {
   vite: {
     viteConfigTs: `import { defineConfig } from 'vite'

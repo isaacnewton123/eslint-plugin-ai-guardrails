@@ -2,16 +2,19 @@ import { TSESTree } from '@typescript-eslint/utils';
 
 type AstChild = TSESTree.Node | TSESTree.Node[] | string | number | boolean | null | undefined;
 
+/** Cached identifier tokens and remaining DFS stack for one AST statement. */
 export interface StatementTokenState {
   tokens: Set<string>;
   stack: TSESTree.Node[];
 }
 
+/** Mapping from ESTree node kinds to traversable child property names. */
 export type VisitorKeysMap = Record<string, readonly string[] | undefined>;
 
 const isAstNode = (value: AstChild): value is TSESTree.Node =>
   typeof value === 'object' && value !== null && !Array.isArray(value) && 'type' in value;
 
+/** Normalizes arbitrary text into lowercase alphanumeric word tokens. */
 export const extractWords = (input: string): string[] =>
   input
     .toLowerCase()
@@ -54,6 +57,7 @@ const pushChildNodes = (
   }
 };
 
+/** Detects simple update or plus-one assignment expressions on statements. */
 export const isIncrementLikeStatement = (statement: TSESTree.Statement): boolean => {
   if (statement.type !== 'ExpressionStatement') return false;
   const expression = statement.expression;
@@ -66,6 +70,7 @@ export const isIncrementLikeStatement = (statement: TSESTree.Statement): boolean
   );
 };
 
+/** Determines whether an AST node declares or exports a callable body. */
 export const isFunctionNode = (node: TSESTree.Node | null | undefined): boolean => {
   if (!node) return false;
   if (
@@ -87,6 +92,7 @@ export const isFunctionNode = (node: TSESTree.Node | null | undefined): boolean 
   return false;
 };
 
+/** Determines whether an AST node supports docstring-length comments. */
 export const isDocstringTargetNode = (node: TSESTree.Node | null | undefined): boolean => {
   if (!node) return false;
   if (
@@ -123,6 +129,7 @@ const unwrapClassDeclaration = (
   return null;
 };
 
+/** Checks whether a comment block directly precedes a member method. */
 export const isPrecedingClassMethod = (
   prevStatement: TSESTree.ProgramStatement | undefined,
   blockEndLine: number,
@@ -149,6 +156,7 @@ export const isPrecedingClassMethod = (
   return false;
 };
 
+/** Counts overlapping comment words in a statement up to requiredCount. */
 export const countTokenOverlap = (
   statement: TSESTree.Node,
   commentWords: Set<string>,
@@ -201,6 +209,7 @@ export const countTokenOverlap = (
   return matchedWords.size;
 };
 
+/** Lazily walks an AST statement to detect overlap with comment words. */
 export const hasTokenOverlap = (
   statement: TSESTree.Node,
   commentWords: Set<string>,
@@ -208,6 +217,7 @@ export const hasTokenOverlap = (
   visitorKeys: VisitorKeysMap | undefined
 ): boolean => countTokenOverlap(statement, commentWords, statementTokenCache, visitorKeys, 1) >= 1;
 
+/** Checks whether a short comment shares a high token ratio with code. */
 export const hasHighOverlapRatio = (
   statement: TSESTree.Node,
   commentWords: Set<string>,
