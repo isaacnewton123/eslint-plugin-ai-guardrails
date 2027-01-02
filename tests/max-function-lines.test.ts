@@ -1,16 +1,15 @@
 import { performance } from 'node:perf_hooks';
-import { Linter } from 'eslint';
-import { TSESLint } from '@typescript-eslint/utils';
+import { Linter, Rule, RuleTester } from 'eslint';
 import * as tsParser from '@typescript-eslint/parser';
 import rule from '../src/rules/max-function-lines';
 
-const ruleTester = new TSESLint.RuleTester({
+const ruleTester = new RuleTester({
   languageOptions: {
     parser: tsParser
   }
 });
 
-ruleTester.run('max-function-lines', rule, {
+ruleTester.run('max-function-lines', rule as unknown as Rule.RuleModule, {
   valid: [
     {
       code: `
@@ -216,14 +215,20 @@ describe('max-function-lines performance and scaling', () => {
         }
       },
       rules: {
-        'ai-guardrails/max-function-lines': ['warn', { max: 50, skipBlankLines: true, skipComments: true }]
+        'ai-guardrails/max-function-lines': [
+          'warn',
+          { max: 50, skipBlankLines: true, skipComments: true }
+        ]
       }
     } as unknown as Linter.FlatConfig;
 
-    const code = Array.from({ length: 8000 }, () => '() => {}; // c').join('\n') + '\n';
+    const code =
+      Array.from({ length: 8000 }, () => '() => {}; // c').join('\n') + '\n';
 
     const start = performance.now();
-    const messages = linter.verify(code, [config], { filename: 'many-functions.ts' });
+    const messages = linter.verify(code, [config], {
+      filename: 'many-functions.ts'
+    });
     const elapsedMs = performance.now() - start;
 
     expect(messages).toHaveLength(0);
@@ -245,11 +250,17 @@ describe('max-function-lines performance and scaling', () => {
         }
       },
       rules: {
-        'ai-guardrails/max-function-lines': ['warn', { max: 4, skipBlankLines: true, skipComments: true }]
+        'ai-guardrails/max-function-lines': [
+          'warn',
+          { max: 4, skipBlankLines: true, skipComments: true }
+        ]
       }
     } as unknown as Linter.FlatConfig;
 
-    const shortFns = Array.from({ length: 300 }, (_, i) => `function s${i}() {\n  return ${i};\n}`);
+    const shortFns = Array.from(
+      { length: 300 },
+      (_, i) => `function s${i}() {\n  return ${i};\n}`
+    );
     const longFns = Array.from(
       { length: 20 },
       (_, i) =>
@@ -258,7 +269,9 @@ describe('max-function-lines performance and scaling', () => {
     const code = [...shortFns, ...longFns].join('\n');
 
     const start = performance.now();
-    const messages = linter.verify(code, [config], { filename: 'mixed-functions.ts' });
+    const messages = linter.verify(code, [config], {
+      filename: 'mixed-functions.ts'
+    });
     const elapsedMs = performance.now() - start;
 
     expect(messages).toHaveLength(20);

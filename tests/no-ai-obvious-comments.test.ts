@@ -1,20 +1,22 @@
 import { performance } from 'node:perf_hooks';
-import { Linter } from 'eslint';
-import { TSESLint } from '@typescript-eslint/utils';
+import { Linter, Rule, RuleTester } from 'eslint';
 import * as tsParser from '@typescript-eslint/parser';
 import rule from '../src/rules/no-ai-obvious-comments';
 
-const ruleTester = new TSESLint.RuleTester({
+const ruleTester = new RuleTester({
   languageOptions: {
     parser: tsParser
   }
 });
 
-const generateLines = (count: number, content: string = 'const x = 1;'): string => {
+const generateLines = (
+  count: number,
+  content: string = 'const x = 1;'
+): string => {
   return Array(count).fill(content).join('\n');
 };
 
-ruleTester.run('no-ai-obvious-comments', rule, {
+ruleTester.run('no-ai-obvious-comments', rule as unknown as Rule.RuleModule, {
   valid: [
     {
       // Valid density (< 50 lines, <= 30%)
@@ -149,9 +151,7 @@ ruleTester.run('no-ai-obvious-comments', rule, {
         const b = 1;
         ${generateLines(40)}
       `,
-      errors: [
-        { messageId: 'densityLimit' }
-      ]
+      errors: [{ messageId: 'densityLimit' }]
     },
     {
       // Invalid horizontal limit
@@ -294,10 +294,14 @@ describe('no-ai-obvious-comments performance regression', () => {
     const code = `function f() {\n${body}\n}\nconst data = [${items}];\n`;
 
     const start = performance.now();
-    const messages = linter.verify(code, [config], { filename: 'adversarial.ts' });
+    const messages = linter.verify(code, [config], {
+      filename: 'adversarial.ts'
+    });
     const elapsedMs = performance.now() - start;
 
-    expect(messages.every((msg) => msg.messageId !== 'obviousComment')).toBe(true);
+    expect(messages.every((msg) => msg.messageId !== 'obviousComment')).toBe(
+      true
+    );
     expect(elapsedMs).toBeLessThan(1000);
   });
 });

@@ -1,14 +1,14 @@
+import { Rule, RuleTester } from 'eslint';
 import * as parser from '@typescript-eslint/parser';
-import { TSESLint } from '@typescript-eslint/utils';
 import rule from '../src/rules/no-orphan-todos';
 
-const ruleTester = new TSESLint.RuleTester({
+const ruleTester = new RuleTester({
   languageOptions: {
     parser
   }
 });
 
-ruleTester.run('no-orphan-todos', rule, {
+ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
   valid: [
     // URL reference
     {

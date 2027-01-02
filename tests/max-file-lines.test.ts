@@ -1,14 +1,14 @@
+import { Rule, RuleTester } from 'eslint';
 import * as parser from '@typescript-eslint/parser';
-import { TSESLint } from '@typescript-eslint/utils';
 import rule from '../src/rules/max-file-lines';
 
-const ruleTester = new TSESLint.RuleTester({
+const ruleTester = new RuleTester({
   languageOptions: {
     parser
   }
 });
 
-ruleTester.run('max-file-lines', rule, {
+ruleTester.run('max-file-lines', rule as unknown as Rule.RuleModule, {
   valid: [
     {
       code: ['const a = 1;', 'const b = 2;', 'const c = 3;'].join('\n'),
@@ -46,7 +46,12 @@ ruleTester.run('max-file-lines', rule, {
   ],
   invalid: [
     {
-      code: ['const a = 1;', 'const b = 2;', 'const c = 3;', 'const d = 4;'].join('\n'),
+      code: [
+        'const a = 1;',
+        'const b = 2;',
+        'const c = 3;',
+        'const d = 4;'
+      ].join('\n'),
       options: [{ max: 3 }],
       errors: [{ messageId: 'tooManyLines' }]
     },
