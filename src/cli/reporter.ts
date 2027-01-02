@@ -1,6 +1,10 @@
 import { c } from './colors';
 import type { CliOptions } from './options';
-import type { FileAction, InitPlan } from './planner';
+import type { FileAction, InitPlan, SyncPlan } from './planner';
+import { ESLINT_FLAT_CONFIG_FILES } from './profile';
+import { getFrameworkBuildHint } from './templates';
+
+const ESLINT_CONFIG_SET = new Set<string>(ESLINT_FLAT_CONFIG_FILES);
 
 const logFileActions = (label: string, actions: FileAction[]): void => {
   if (actions.length === 0) return;
@@ -53,20 +57,41 @@ const logDepsAction = (plan: InitPlan, options: CliOptions): void => {
     console.log(c.cyan('  - skip install (--skip-install)'));
   } else if (plan.installCommand) {
     console.log(c.green(`  + install: ${plan.installCommand}`));
+    if (plan.missingDeps.includes('jiti')) {
+      console.log(
+        c.cyan('    (includes jiti for TypeScript ESLint config support on Node.js < 24.3.0)')
+      );
+    }
   } else {
     console.log(c.cyan('  - all required devDependencies already present'));
   }
 };
+
+/** Returns true when a skipped ESLint config still needs manual setup. */
+export const hasPendingManualEslintSetup = (plan: InitPlan): boolean =>
+  plan.files.some(
+    (item) =>
+      ESLINT_CONFIG_SET.has(item.path) &&
+      item.action === 'skip' &&
+      item.skipReason !== 'already configured'
+  );
 
 /** Prints a colorized summary of detected settings and planned CLI actions. */
 export const printPlanSummary = (plan: InitPlan, options: CliOptions): void => {
   const mode = options.dryRun ? 'dry-run' : options.force ? 'force' : 'safe (non-destructive)';
   console.log(c.cyan(`Detected framework: ${plan.frameworkLabel}`));
   console.log(c.cyan(`Detected package manager: ${plan.packageManager}`));
+  console.log(c.cyan(`ESLint config: ${plan.configFile} (${plan.configFormat})`));
   console.log(c.cyan(`Preset: ${plan.preset}`));
   console.log(c.cyan(`Mode: ${mode}\n`));
 
   logFileActions('Config files:', plan.files);
+  if (plan.supersededConfigRemovals.length > 0) {
+    console.log(c.bold('Superseded ESLint configs:'));
+    for (const item of plan.supersededConfigRemovals) {
+      console.log(c.yellow(`  x remove ${item.path} (backup: ${item.backupPath})`));
+    }
+  }
   logLegacyActions(plan);
   logScriptActions(plan);
 
@@ -90,11 +115,19 @@ export const printPlanSummary = (plan: InitPlan, options: CliOptions): void => {
 
 /** Prints follow-up manual integration snippets for skipped existing files. */
 export const printManualHints = (plan: InitPlan): void => {
-  const skippedFiles = plan.files.filter((f) => f.action === 'skip');
+  const skippedFiles = plan.files.filter(
+    (f) => f.action === 'skip' && f.skipReason !== 'already configured'
+  );
   const skippedScripts = plan.scripts.filter((s) => s.action === 'skip');
   const preservedLegacy = plan.legacyRemovals.filter((r) => r.action === 'skip');
+  const buildHint = getFrameworkBuildHint(plan.framework, plan.packageManager);
 
-  if (skippedFiles.length === 0 && skippedScripts.length === 0 && preservedLegacy.length === 0) {
+  if (
+    skippedFiles.length === 0 &&
+    skippedScripts.length === 0 &&
+    preservedLegacy.length === 0 &&
+    !buildHint
+  ) {
     return;
   }
 
@@ -124,5 +157,37 @@ export const printManualHints = (plan: InitPlan): void => {
     for (const script of skippedScripts) {
       console.log(`  "${script.key}": "${script.value}"`);
     }
+  }
+
+  if (buildHint) {
+    console.log(c.bold('\n• Optional CI/build gating in package.json:'));
+    console.log(`  ${buildHint}`);
+  }
+};
+
+/** Prints the plan summary and any preset mismatch hint for `sync`. */
+export const printSyncPlanSummary = (plan: SyncPlan, options: CliOptions): void => {
+  const mode = options.dryRun ? 'dry-run' : options.force ? 'force' : 'safe (non-destructive)';
+  console.log(c.cyan(`Preset: ${plan.preset}`));
+  console.log(c.cyan(`Mode: ${mode}\n`));
+  logFileActions('AI assistant rules:', plan.aiRules);
+  if (plan.aiToolsSource === 'fallback') {
+    console.log(
+      c.cyan(
+        '  (No AI tool markers detected; defaulting to AGENTS.md. Use --ai-tools <list> to opt into claude, copilot, cursor, windsurf, kiro, or all.)'
+      )
+    );
+  }
+  console.log('');
+};
+
+/** Prints a manual hint when synced AI rules differ from the ESLint preset. */
+export const printSyncPresetHint = (plan: SyncPlan): void => {
+  if (plan.eslintConfigPath && plan.eslintConfigPreset && plan.eslintConfigPreset !== plan.preset) {
+    console.log(
+      c.yellow(
+        `\n⚠️  ${plan.eslintConfigPath} currently uses "${plan.eslintConfigPreset}" while AI rules were synced to "${plan.preset}". Update aiGuardrails.flatConfigs.${plan.preset} in ${plan.eslintConfigPath} to keep lint rules aligned.`
+      )
+    );
   }
 };

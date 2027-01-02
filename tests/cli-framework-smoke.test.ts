@@ -144,7 +144,7 @@ describe('CLI generated framework ESLint config smoke tests', () => {
     fs.rmSync(rootDir, { recursive: true, force: true });
   });
 
-  it('lints a generated Vite project cleanly on valid files and reports ai-guardrails violations on invalid files', () => {
+  it('lints a generated Vite React project cleanly on valid files and reports ai-guardrails violations on invalid files', () => {
     fs.writeFileSync(
       path.join(rootDir, 'package.json'),
       JSON.stringify(
@@ -153,14 +153,13 @@ describe('CLI generated framework ESLint config smoke tests', () => {
           version: '1.0.0',
           private: true,
           type: 'module',
-          dependencies: { vite: '^6.0.0' }
+          dependencies: { vite: '^6.0.0', react: '^19.0.0' }
         },
         null,
         2
       ),
       'utf8'
     );
-    fs.writeFileSync(path.join(rootDir, 'vite.config.ts'), 'export default {};\n', 'utf8');
     fs.mkdirSync(path.join(rootDir, 'src'), { recursive: true });
     fs.writeFileSync(
       path.join(rootDir, 'src', 'App.tsx'),
@@ -199,6 +198,72 @@ describe('CLI generated framework ESLint config smoke tests', () => {
     expect(dirtyLint.error).toBeUndefined();
     expect(dirtyLint.status).not.toBe(0);
 
+    const results = JSON.parse(dirtyLint.stdout) as EslintJsonResult[];
+    const allMessages = results.flatMap((entry) => entry.messages);
+    expect(allMessages.filter((msg) => msg.fatal)).toEqual([]);
+    expect(allMessages.some((msg) => msg.ruleId === 'ai-guardrails/no-orphan-todos')).toBe(true);
+  }, 30000);
+
+  it('lints a CommonJS non-React Vite project via eslint.config.mjs without React plugins or orphan tsconfigs', () => {
+    fs.writeFileSync(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify(
+        {
+          name: 'vite-cjs-smoke-fixture',
+          version: '1.0.0',
+          private: true,
+          dependencies: { vite: '^6.0.0' }
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(rootDir, 'tsconfig.json'),
+      JSON.stringify(
+        {
+          compilerOptions: {
+            target: 'ES2022',
+            module: 'ESNext',
+            moduleResolution: 'bundler',
+            strict: true,
+            noEmit: true,
+            skipLibCheck: true
+          },
+          include: ['src/**/*.ts']
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+    fs.mkdirSync(path.join(rootDir, 'src'), { recursive: true });
+    fs.writeFileSync(
+      path.join(rootDir, 'src', 'main.ts'),
+      'export const answer = (x: number): number => x + 1;\n',
+      'utf8'
+    );
+
+    const initRes = runBuiltCli(rootDir, ['init', '--yes', '--skip-install', '--skip-ai-rules']);
+    expect(initRes.status).toBe(0);
+    expect(fs.existsSync(path.join(rootDir, 'eslint.config.mjs'))).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, 'eslint.config.js'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, 'tsconfig.app.json'))).toBe(false);
+
+    setupFixtureNodeModules(rootDir, { includeVite: false });
+
+    const cleanLint = runEslint(rootDir, ['.', '--max-warnings', '0']);
+    expect(cleanLint.error).toBeUndefined();
+    expect(cleanLint.status).toBe(0);
+
+    fs.writeFileSync(
+      path.join(rootDir, 'src', 'violation.ts'),
+      '// TODO: fix missing link\nexport const bad = 1;\n',
+      'utf8'
+    );
+    const dirtyLint = runEslint(rootDir, ['.', '--max-warnings', '0', '--format', 'json']);
+    expect(dirtyLint.status).not.toBe(0);
     const results = JSON.parse(dirtyLint.stdout) as EslintJsonResult[];
     const allMessages = results.flatMap((entry) => entry.messages);
     expect(allMessages.filter((msg) => msg.fatal)).toEqual([]);
