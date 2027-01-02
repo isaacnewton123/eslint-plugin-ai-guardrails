@@ -90,7 +90,7 @@
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.3.0",
     "eslint-plugin-jsdoc": "^65.12.2",
-    "globals": "^15.0.0",
+    "globals": "^17.15.1",
     "husky": "^9.1.7",
     "jest": "^30.5.2",
     "lint-staged": "^15.5.0",
