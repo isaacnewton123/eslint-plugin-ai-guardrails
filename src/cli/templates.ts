@@ -1,148 +1,65 @@
 import type { PresetName } from '../configs/presets';
+import {
+  type ConfigSyntax,
+  ELYSIA_TS_ESLINT_CONFIG,
+  type EslintConfigTemplateOptions,
+  getEslintManualSnippet,
+  NEXTJS_TS_ESLINT_CONFIG,
+  renderFrameworkEslintConfig,
+  VITE_TS_ESLINT_CONFIG
+} from './templates-eslint';
 import type { PackageManager } from './utils';
+
+/** Re-exported ESLint flat config template helpers and types. */
+export {
+  type ConfigSyntax,
+  type EslintConfigTemplateOptions,
+  getEslintManualSnippet,
+  renderFrameworkEslintConfig
+};
 
 /** Supported project frameworks with tailored ESLint and script templates. */
 export type Framework = 'vite' | 'nextjs' | 'elysia' | 'generic';
+
+/** All supported framework identifiers for CLI validation. */
+export const VALID_FRAMEWORKS: readonly Framework[] = ['vite', 'nextjs', 'elysia', 'generic'];
 
 const runScript = (pm: PackageManager, script: string): string => {
   if (pm === 'yarn') return `yarn ${script}`;
   return `${pm} run ${script}`;
 };
 
-const execBin = (pm: PackageManager, command: string): string => {
-  if (pm === 'npm') return `npx ${command}`;
-  if (pm === 'pnpm') return `pnpm dlx ${command}`;
-  if (pm === 'yarn') return `yarn dlx ${command}`;
-  return `bunx ${command}`;
-};
-
-/** Builds recommended package.json scripts for a framework and package mgr. */
+/** Builds guardrail-only package.json scripts (`lint` and `typecheck`). */
 export const getFrameworkScripts = (
-  framework: Framework,
-  pm: PackageManager = 'npm'
+  framework?: Framework,
+  pm?: PackageManager
 ): Record<string, string> => {
-  const lintRun = runScript(pm, 'lint');
-  const typecheckRun = runScript(pm, 'typecheck');
-
-  if (framework === 'vite') {
-    return {
-      dev: 'vite',
-      build: `${typecheckRun} && ${lintRun} && vite build`,
-      lint: 'eslint . --max-warnings 0',
-      preview: 'vite preview',
-      typecheck: 'tsc --noEmit'
-    };
-  }
-
-  if (framework === 'nextjs') {
-    return {
-      dev: 'next dev',
-      build: `${lintRun} && ${typecheckRun} && next build`,
-      start: 'next start',
-      lint: 'eslint . --max-warnings 0',
-      'lint:watch': execBin(pm, 'nodemon --exec "eslint . --max-warnings 0" --ext ts,tsx'),
-      typecheck: 'tsc --noEmit'
-    };
-  }
-
-  if (framework === 'elysia') {
-    return {
-      test: 'echo "Error: no test specified" && exit 1',
-      dev: pm === 'bun' ? 'bun run --watch src/index.ts' : 'node --watch src/index.ts',
-      lint: 'eslint . --max-warnings 0',
-      typecheck: 'tsc --noEmit',
-      build: `${lintRun} && ${typecheckRun}`
-    };
-  }
-
+  void framework;
+  void pm;
   return {
     lint: 'eslint . --max-warnings 0',
     typecheck: 'tsc --noEmit'
   };
 };
 
-const VITE_TS_ESLINT_CONFIG = `import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import js from '@eslint/js'
-import globals from 'globals'
-import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
-import tseslint from 'typescript-eslint'
-import aiGuardrails from 'eslint-plugin-ai-guardrails'
-import { defineConfig, globalIgnores } from 'eslint/config'
-
-export default defineConfig([
-  globalIgnores(['dist', 'build', 'coverage', 'node_modules']),
-
-  js.configs.recommended,
-  ...tseslint.configs.recommended,
-
-  aiGuardrails.flatConfigs.recommended,
-
-  {
-    files: ['**/*.{ts,tsx}'],
-    plugins: {
-      'react-hooks': reactHooks,
-      'react-refresh': reactRefresh,
-    },
-    languageOptions: {
-      globals: {
-        ...globals.browser,
-      },
-      parserOptions: {
-        project: ['./tsconfig.app.json', './tsconfig.node.json'],
-        tsconfigRootDir: path.dirname(fileURLToPath(import.meta.url)),
-      },
-    },
-    rules: {
-      ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': [
-        'warn',
-        { allowConstantExport: true },
-      ],
-    },
-  },
-])
-`;
-
-const NEXTJS_TS_ESLINT_CONFIG = `import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import js from '@eslint/js'
-import globals from 'globals'
-import reactHooks from 'eslint-plugin-react-hooks'
-import tseslint from 'typescript-eslint'
-import aiGuardrails from 'eslint-plugin-ai-guardrails'
-import { defineConfig, globalIgnores } from 'eslint/config'
-
-export default defineConfig([
-  globalIgnores(['.next', 'out', 'dist', 'build', 'coverage', 'node_modules']),
-
-  js.configs.recommended,
-  ...tseslint.configs.recommended,
-
-  aiGuardrails.flatConfigs.recommended,
-
-  {
-    files: ['**/*.{ts,tsx}'],
-    plugins: {
-      'react-hooks': reactHooks,
-    },
-    languageOptions: {
-      globals: {
-        ...globals.browser,
-        ...globals.node,
-      },
-      parserOptions: {
-        project: ['./tsconfig.json'],
-        tsconfigRootDir: path.dirname(fileURLToPath(import.meta.url)),
-      },
-    },
-    rules: {
-      ...reactHooks.configs.recommended.rules,
-    },
-  },
-])
-`;
+/** Returns an optional build-chaining script hint for a framework, or null. */
+export const getFrameworkBuildHint = (
+  framework: Framework,
+  pm: PackageManager = 'npm'
+): string | null => {
+  const lintRun = runScript(pm, 'lint');
+  const typecheckRun = runScript(pm, 'typecheck');
+  if (framework === 'vite') {
+    return `"build": "${typecheckRun} && ${lintRun} && vite build"`;
+  }
+  if (framework === 'nextjs') {
+    return `"build": "${lintRun} && ${typecheckRun} && next build"`;
+  }
+  if (framework === 'elysia') {
+    return `"build": "${lintRun} && ${typecheckRun}"`;
+  }
+  return null;
+};
 
 const VITE_TSCONFIG_BUNDLER_OPTIONS = {
   skipLibCheck: true,
@@ -177,7 +94,7 @@ const createViteCompilerOptions = (options: {
   ...VITE_TSCONFIG_STRICT_OPTIONS
 });
 
-/** Framework-specific ESLint, tsconfig, and script templates for CLI init. */
+/** Framework-specific ESLint and tsconfig templates for CLI init. */
 export const TPLS = {
   vite: {
     viteConfigTs: `import { defineConfig } from 'vite'
@@ -200,7 +117,6 @@ export default defineConfig({
 })
 `,
     eslintConfigJs: VITE_TS_ESLINT_CONFIG,
-    packageScripts: getFrameworkScripts('vite', 'npm'),
     tsconfigAppJson: {
       compilerOptions: createViteCompilerOptions({
         tsBuildInfoFile: './node_modules/.tmp/tsconfig.app.tsbuildinfo',
@@ -234,47 +150,23 @@ export default defineConfig({
 `
   },
   nextjs: {
-    eslintConfigMjs: NEXTJS_TS_ESLINT_CONFIG,
-    packageScripts: getFrameworkScripts('nextjs', 'npm')
+    eslintConfigMjs: NEXTJS_TS_ESLINT_CONFIG
   },
   elysia: {
-    eslintConfigMjs: `import tseslint from 'typescript-eslint'
-import aiGuardrails from 'eslint-plugin-ai-guardrails'
-
-export default [
-  { ignores: ['dist', 'build', 'coverage', 'node_modules'] },
-  ...tseslint.configs.recommended,
-  aiGuardrails.flatConfigs.recommended
-]
-`,
-    packageScripts: getFrameworkScripts('elysia', 'bun')
+    eslintConfigMjs: ELYSIA_TS_ESLINT_CONFIG
   },
   generic: {
-    eslintConfigSnippet: `// Add this import at the top of your ESLint flat config:
-import aiGuardrails from 'eslint-plugin-ai-guardrails';
-
-// Then include aiGuardrails.flatConfigs.recommended in your exported array:
-export default [
-  // ...your existing config entries,
-  aiGuardrails.flatConfigs.recommended,
-];
-`
+    eslintConfigSnippet: getEslintManualSnippet('eslint.config.mjs', 'recommended', true)
   }
 };
-
-const applyPresetToTemplate = (template: string, preset: PresetName): string =>
-  template.replace(/aiGuardrails\.flatConfigs\.recommended/g, `aiGuardrails.flatConfigs.${preset}`);
 
 /** Returns the framework ESLint flat config template for a preset. */
 export const getFrameworkEslintConfig = (
   framework: Framework,
-  preset: PresetName = 'recommended'
-): string => {
-  if (framework === 'vite') return applyPresetToTemplate(TPLS.vite.eslintConfigJs, preset);
-  if (framework === 'nextjs') return applyPresetToTemplate(TPLS.nextjs.eslintConfigMjs, preset);
-  return applyPresetToTemplate(TPLS.elysia.eslintConfigMjs, preset);
-};
+  preset: PresetName = 'recommended',
+  options: Omit<EslintConfigTemplateOptions, 'preset'> = {}
+): string => renderFrameworkEslintConfig(framework, { ...options, preset });
 
 /** Returns the manual generic ESLint flat config snippet for a preset. */
 export const getGenericEslintSnippet = (preset: PresetName = 'recommended'): string =>
-  applyPresetToTemplate(TPLS.generic.eslintConfigSnippet, preset);
+  getEslintManualSnippet('eslint.config.mjs', preset, true);

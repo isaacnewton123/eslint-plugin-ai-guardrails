@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Partially superseded by [ADR-0009](0009-cli-v2-ast-config-merge-and-sync.md) (the ESLint plugin entry point remains zero-dependency; the CLI uses `magicast` for AST-based ESLint config merging)
 
 ## Date
 

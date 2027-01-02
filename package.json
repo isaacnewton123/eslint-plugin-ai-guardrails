@@ -9,7 +9,7 @@
     "guardrails",
     "typescript"
   ],
-  "homepage": "https://github.com/isaacnewton123/eslint-plugin-ai-guardrails#readme",
+  "homepage": "https://eslint-ai-guardrails.vercel.app",
   "bugs": {
     "url": "https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/issues"
   },
@@ -104,5 +104,8 @@
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "magicast": "^0.3.5"
   }
 }

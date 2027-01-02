@@ -1,6 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import { Linter, Rule, RuleTester } from 'eslint';
 import * as tsParser from '@typescript-eslint/parser';
+import plugin from '../src/index';
 import rule from '../src/rules/max-function-lines';
 
 const ruleTester = new RuleTester({
@@ -120,6 +121,66 @@ ruleTester.run('max-function-lines', rule as unknown as Rule.RuleModule, {
         }
       `,
       options: [{ max: 5, skipComments: true, skipBlankLines: true }]
+    },
+    // Default ignoreCallbacks exempts describe, suite, context, and member/curried variants
+    {
+      code: `
+        describe('auth', () => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          const d = 4;
+          expect(a + b + c + d).toBe(10);
+        });
+        describe.only('focused', () => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          const d = 4;
+          expect(a + b + c + d).toBe(10);
+        });
+        describe.skip('skipped', () => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          const d = 4;
+          expect(a + b + c + d).toBe(10);
+        });
+        describe.each([1, 2])('case %s', (n) => {
+          const a = n;
+          const b = 2;
+          const c = 3;
+          const d = 4;
+          expect(a + b + c + d).toBeGreaterThan(0);
+        });
+        suite('math', () => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          const d = 4;
+          expect(a + b + c + d).toBe(10);
+        });
+        context('when logged in', () => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          const d = 4;
+          expect(a + b + c + d).toBe(10);
+        });
+      `,
+      options: [{ max: 4 }]
+    },
+    // Custom ignoreCallbacks exempts configured wrapper callee
+    {
+      code: `
+        registerRoutes(() => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        });
+      `,
+      options: [{ max: 4, ignoreCallbacks: ['registerRoutes'] }]
     }
   ],
   invalid: [
@@ -480,8 +541,171 @@ ruleTester.run('max-function-lines', rule as unknown as Rule.RuleModule, {
           endLine: 2
         }
       ]
+    },
+    // Wrapped React.memo, forwardRef, nested memo(forwardRef), useCallback, and export default memo
+    {
+      code: `
+        const Card = React.memo(() => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        });
+        const Input = forwardRef((props, ref) => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        });
+        const Modal = React.memo(forwardRef((props, ref) => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        }));
+        const onSave = useCallback(() => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        }, []);
+        export default memo(() => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        });
+      `,
+      options: [{ max: 4 }],
+      errors: [
+        { messageId: 'tooManyFunctionLines', data: { name: 'Card', actual: '6', max: '4' } },
+        { messageId: 'tooManyFunctionLines', data: { name: 'Input', actual: '6', max: '4' } },
+        { messageId: 'tooManyFunctionLines', data: { name: 'Modal', actual: '6', max: '4' } },
+        { messageId: 'tooManyFunctionLines', data: { name: 'onSave', actual: '6', max: '4' } },
+        { messageId: 'tooManyFunctionLines', data: { name: 'default', actual: '6', max: '4' } }
+      ]
+    },
+    // TypeScript assertion wrappers and named FunctionExpression preserve readable names
+    {
+      code: `
+        const typedFn = (() => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        }) as () => number;
+        const satisfiedFn = memo(() => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        }) satisfies unknown;
+        const wrappedNamed = memo(function NamedCard() {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        });
+      `,
+      options: [{ max: 4 }],
+      errors: [
+        { messageId: 'tooManyFunctionLines', data: { name: 'typedFn', actual: '6', max: '4' } },
+        { messageId: 'tooManyFunctionLines', data: { name: 'satisfiedFn', actual: '6', max: '4' } },
+        { messageId: 'tooManyFunctionLines', data: { name: 'NamedCard', actual: '6', max: '4' } }
+      ]
+    },
+    // Long individual it and test callbacks are still checked with readable labels
+    {
+      code: `
+        it('logs in', () => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        });
+        test('validates token', () => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        });
+      `,
+      options: [{ max: 4 }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: "it('logs in')", actual: '6', max: '4' }
+        },
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: "test('validates token')", actual: '6', max: '4' }
+        }
+      ]
+    },
+    // Setting ignoreCallbacks: [] restores checking for describe, suite, and describe.only
+    {
+      code: `
+        describe('auth', () => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        });
+        suite('math', () => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        });
+        describe.only('focused', () => {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        });
+      `,
+      options: [{ max: 4, ignoreCallbacks: [] }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: "describe('auth')", actual: '6', max: '4' }
+        },
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: "suite('math')", actual: '6', max: '4' }
+        },
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: "describe.only('focused')", actual: '6', max: '4' }
+        }
+      ]
     }
   ]
+});
+
+describe('max-function-lines preset ergonomics for test suites', () => {
+  it('produces zero warnings on a describe block with 8 short 7-line it cases under flatConfigs.recommended', () => {
+    const linter = new Linter({ configType: 'flat' });
+    const cases = Array.from(
+      { length: 8 },
+      (_, idx) => `  it('handles case ${idx}', () => {
+    const input = ${idx};
+    const doubled = input * 2;
+    const offset = doubled + 1;
+    const expected = ${idx * 2 + 1};
+    expect(offset).toBe(expected);
+  });`
+    ).join('\n');
+    const code = `describe('auth suite', () => {\n${cases}\n});\n`;
+
+    const messages = linter.verify(
+      code,
+      [plugin.flatConfigs.recommended as unknown as Linter.FlatConfig],
+      { filename: 'auth.test.ts' }
+    );
+    const fnLineWarnings = messages.filter((m) => m.ruleId === 'ai-guardrails/max-function-lines');
+    expect(fnLineWarnings).toEqual([]);
+  });
 });
 
 describe('max-function-lines performance and scaling', () => {

@@ -22,19 +22,25 @@ Multi-line expression-body arrow functions (such as implicit-return JSX or objec
 
 ## Options
 
-| Option           | Type      | Default | Description                                                            |
-| ---------------- | --------- | ------- | ---------------------------------------------------------------------- |
-| `max`            | `number`  | `50`    | Maximum effective lines per function body                              |
-| `skipBlankLines` | `boolean` | `true`  | Don't count blank lines                                                |
-| `skipComments`   | `boolean` | `true`  | Don't count comment-only lines (code lines with inline comments count) |
-| `skipSingleLine` | `boolean` | `false` | Ignore single-line functions                                           |
+| Option            | Type       | Default                            | Description                                                                                    |
+| ----------------- | ---------- | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `max`             | `number`   | `50`                               | Maximum effective lines per function body                                                      |
+| `skipBlankLines`  | `boolean`  | `true`                             | Don't count blank lines                                                                        |
+| `skipComments`    | `boolean`  | `true`                             | Don't count comment-only lines (code lines with inline comments count)                         |
+| `skipSingleLine`  | `boolean`  | `false`                            | Ignore single-line functions                                                                   |
+| `ignoreCallbacks` | `string[]` | `["describe", "suite", "context"]` | Callback callee names to exempt (including `.only`, `.skip`, and `.each(...)` member variants) |
 
 ```json
 {
   "rules": {
     "ai-guardrails/max-function-lines": [
       "warn",
-      { "max": 50, "skipBlankLines": true, "skipComments": true }
+      {
+        "max": 50,
+        "skipBlankLines": true,
+        "skipComments": true,
+        "ignoreCallbacks": ["describe", "suite", "context"]
+      }
     ]
   }
 }
@@ -99,8 +105,14 @@ Skip single-line utility functions:
 ["warn", { "max": 50, "skipSingleLine": true }]
 ```
 
+Disable default test-suite callback exemptions (or add custom wrapper callees):
+
+```json
+["warn", { "max": 50, "ignoreCallbacks": [] }]
+```
+
 ## When Not To Use This Rule
 
 - Reducer functions with many cases (consider extracting case handlers instead)
 - Configuration objects that look like functions (e.g., long `switch` blocks)
-- Test setup functions that need extensive inline mocking
+- Test-suite container callbacks (`describe`, `suite`, `context`) are exempted by default via `ignoreCallbacks`, while long individual `it`/`test` cases and test helpers remain checked; add custom setup wrappers to `ignoreCallbacks` if needed

@@ -1,7 +1,19 @@
 import { TSESLint, TSESTree } from '@typescript-eslint/utils';
-import { getTodoInsertPosition } from './utils/comment-fix';
+import { getCommentRemovalRange, getTodoInsertPosition } from './utils/comment-fix';
 import { getRuleDocUrl } from './utils/docs-url';
 import { resolveSourceCode } from './utils/source-code';
+import {
+  compileRegexList,
+  compileTermsMatcher,
+  extractDeadlineDates,
+  matchTodoTerm,
+  selectEffectiveDeadline,
+  URL_PATTERN,
+  type CompiledTermsMatcher,
+  type DeadlineMatch,
+  type TermMatch,
+  type TodoLocation
+} from './utils/todo-deadlines';
 
 type Options = [
   {
@@ -11,6 +23,8 @@ type Options = [
     checkExpired?: boolean;
     referencePatterns?: string[];
     terms?: string[];
+    location?: TodoLocation;
+    ignore?: string[];
   }
 ];
 
@@ -19,57 +33,33 @@ type MessageIds =
   | 'expiredTodo'
   | 'addReferencePlaceholder'
   | 'addDatePlaceholder'
-  | 'addReferenceAndDatePlaceholder';
+  | 'addReferenceAndDatePlaceholder'
+  | 'extendDeadline'
+  | 'removeExpiredTodo';
 
 type RequirementMode = 'either' | 'reference' | 'date' | 'both' | 'none';
 
-type TermMatch = {
-  index: number;
-  length: number;
-};
-
-type CompiledTermsMatcher = {
-  exactRegex: RegExp;
-  leadingTagRegex: RegExp;
+type CompiledTodoConfig = {
+  termsMatcher: CompiledTermsMatcher;
+  customRefRegexes: readonly RegExp[];
+  ignoreRegexes: readonly RegExp[];
+  location: TodoLocation;
+  mode: RequirementMode;
+  checkExpired: boolean;
 };
 
 const defaultOptions = {
   dateFormat: 'YYYY-MM-DD' as const,
   checkExpired: true,
   referencePatterns: [] as string[],
-  terms: ['TODO', 'FIXME', 'HACK'] as string[]
+  terms: ['TODO', 'FIXME', 'HACK'] as string[],
+  location: 'start' as TodoLocation,
+  ignore: [] as string[]
 };
 
-const URL_PATTERN = /https?:\/\/[^\s)]+/iu;
 const ISSUE_PATTERN = /#[0-9]+/u;
 const TICKET_PATTERN = /\b[A-Z][A-Z0-9]+-[0-9]+\b/u;
 const OWNER_PATTERN = /\(@[A-Za-z][A-Za-z0-9_-]*\)/u;
-const DATE_PATTERN = /\b\d{4}-\d{2}-\d{2}\b/u;
-
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-
-const compileTermsMatcher = (terms: readonly string[]): CompiledTermsMatcher => {
-  const escaped = [...terms].sort((a, b) => b.length - a.length).map(escapeRegExp);
-  const pattern = escaped.join('|');
-  return {
-    exactRegex: new RegExp(`(?<![A-Za-z0-9_])(?:${pattern})(?![A-Za-z0-9_])`, 'u'),
-    leadingTagRegex: new RegExp(`^([ \\t]*(?:\\*+[ \\t]*)?)(${pattern})(?=[ \\t]*[:(])`, 'imu')
-  };
-};
-
-const matchTodoTerm = (text: string, matcher: CompiledTermsMatcher): TermMatch | null => {
-  const exactMatch = matcher.exactRegex.exec(text);
-  if (exactMatch) {
-    return { index: exactMatch.index, length: exactMatch[0].length };
-  }
-
-  const tagMatch = matcher.leadingTagRegex.exec(text);
-  if (tagMatch) {
-    return { index: tagMatch.index + tagMatch[1].length, length: tagMatch[2].length };
-  }
-
-  return null;
-};
 
 const resolveRequirementMode = (rawOption: Options[0] | undefined): RequirementMode => {
   const hasRef = rawOption?.requireReference !== undefined;
@@ -91,7 +81,7 @@ const ORPHAN_MESSAGE_DATA: Record<
 > = {
   either: {
     requirement: 'a tracking reference or expiration date',
-    hint: 'link an issue (e.g. #123, ENG-412, https://...) or add a deadline like TODO(2026-08-01)'
+    hint: 'link an issue (e.g. #123, ENG-412, https://...) or add a deadline like TODO(YYYY-MM-DD)'
   },
   reference: {
     requirement: 'a tracking reference',
@@ -99,58 +89,45 @@ const ORPHAN_MESSAGE_DATA: Record<
   },
   date: {
     requirement: 'a YYYY-MM-DD expiration date',
-    hint: 'add a deadline like TODO(2026-08-01)'
+    hint: 'add a deadline like TODO(YYYY-MM-DD)'
   },
   both: {
     requirement: 'both a tracking reference and a YYYY-MM-DD expiration date',
-    hint: 'link an issue and add a deadline like TODO(2026-08-01) #123'
+    hint: 'link an issue and add a deadline like TODO(YYYY-MM-DD) #123'
   }
-};
-
-const compileReferencePatterns = (patterns: readonly string[]): RegExp[] =>
-  patterns.map((pattern) => {
-    try {
-      return new RegExp(pattern, 'u');
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`Invalid referencePatterns regex "${pattern}": ${reason}`);
-    }
-  });
-
-const parseUtcDate = (value: string): Date | null => {
-  if (!DATE_PATTERN.test(value)) {
-    return null;
-  }
-
-  const [yearStr, monthStr, dayStr] = value.split('-');
-  const year = Number(yearStr);
-  const month = Number(monthStr);
-  const day = Number(dayStr);
-
-  const date = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  const matchesCalendar =
-    date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day;
-
-  return matchesCalendar ? date : null;
 };
 
 const buildTodoSuggestions = (
   comment: TSESTree.Comment,
   termMatch: TermMatch,
+  missingInEither: boolean,
   needsReference: boolean,
   needsDate: boolean
 ): TSESLint.ReportSuggestionArray<MessageIds> => {
   const insertPos = getTodoInsertPosition(comment, termMatch.index, termMatch.length);
+  const afterKeywordPos = comment.range[0] + 2 + termMatch.index + termMatch.length;
+  const datePrefix = insertPos > afterKeywordPos ? ' ' : '';
+
+  if (missingInEither) {
+    return [
+      {
+        messageId: 'addReferencePlaceholder',
+        fix: (fixer) => fixer.insertTextAfterRange([insertPos, insertPos], ' (#ISSUE)')
+      },
+      {
+        messageId: 'addDatePlaceholder',
+        fix: (fixer) =>
+          fixer.insertTextAfterRange([insertPos, insertPos], `${datePrefix}(YYYY-MM-DD)`)
+      }
+    ];
+  }
 
   if (needsReference && needsDate) {
     return [
       {
         messageId: 'addReferenceAndDatePlaceholder',
-        fix: (fixer) => fixer.insertTextAfterRange([insertPos, insertPos], '(YYYY-MM-DD) (#ISSUE)')
+        fix: (fixer) =>
+          fixer.insertTextAfterRange([insertPos, insertPos], `${datePrefix}(YYYY-MM-DD) (#ISSUE)`)
       }
     ];
   }
@@ -159,7 +136,8 @@ const buildTodoSuggestions = (
     return [
       {
         messageId: 'addDatePlaceholder',
-        fix: (fixer) => fixer.insertTextAfterRange([insertPos, insertPos], '(YYYY-MM-DD)')
+        fix: (fixer) =>
+          fixer.insertTextAfterRange([insertPos, insertPos], `${datePrefix}(YYYY-MM-DD)`)
       }
     ];
   }
@@ -172,17 +150,39 @@ const buildTodoSuggestions = (
   ];
 };
 
+const buildExpiredSuggestions = (
+  sourceCode: TSESLint.SourceCode,
+  comment: TSESTree.Comment,
+  expiredDeadline: DeadlineMatch
+): TSESLint.ReportSuggestionArray<MessageIds> => {
+  const dateStart = comment.range[0] + 2 + expiredDeadline.index;
+  const dateEnd = dateStart + expiredDeadline.raw.length;
+
+  return [
+    {
+      messageId: 'extendDeadline',
+      fix: (fixer) => fixer.replaceTextRange([dateStart, dateEnd], 'YYYY-MM-DD')
+    },
+    {
+      messageId: 'removeExpiredTodo',
+      fix: (fixer) => fixer.removeRange(getCommentRemovalRange(sourceCode, [comment]))
+    }
+  ];
+};
+
 const inspectTodoComment = (
   comment: TSESTree.Comment,
-  termsMatcher: CompiledTermsMatcher,
-  customRefRegexes: readonly RegExp[],
-  mode: RequirementMode,
-  checkExpired: boolean,
+  sourceCode: TSESLint.SourceCode,
+  config: CompiledTodoConfig,
   todayUtcMs: number,
   context: TSESLint.RuleContext<MessageIds, Options>
 ): void => {
   const text = comment.value;
-  const termMatch = matchTodoTerm(text, termsMatcher);
+  if (config.ignoreRegexes.some((pattern) => pattern.test(text))) {
+    return;
+  }
+
+  const termMatch = matchTodoTerm(text, config.termsMatcher, config.location);
   if (!termMatch) {
     return;
   }
@@ -192,30 +192,35 @@ const inspectTodoComment = (
     ISSUE_PATTERN.test(text) ||
     TICKET_PATTERN.test(text) ||
     OWNER_PATTERN.test(text) ||
-    customRefRegexes.some((pattern) => pattern.test(text));
-  const dateMatch = text.match(DATE_PATTERN)?.[0];
-  const parsedDate = dateMatch ? parseUtcDate(dateMatch) : null;
-  const hasDate = parsedDate !== null;
+    config.customRefRegexes.some((pattern) => pattern.test(text));
+  const deadlines = extractDeadlineDates(text, termMatch);
+  const effectiveDeadline = selectEffectiveDeadline(deadlines);
+  const hasDate = effectiveDeadline !== null;
 
-  const missingInEither = mode === 'either' && !hasReference && !hasDate;
+  const missingInEither = config.mode === 'either' && !hasReference && !hasDate;
   const needsReference =
-    missingInEither || ((mode === 'reference' || mode === 'both') && !hasReference);
-  const needsDate = (mode === 'date' || mode === 'both') && !hasDate;
+    missingInEither || ((config.mode === 'reference' || config.mode === 'both') && !hasReference);
+  const needsDate = (config.mode === 'date' || config.mode === 'both') && !hasDate;
 
-  if (mode !== 'none' && (needsReference || needsDate)) {
+  if (config.mode !== 'none' && (needsReference || needsDate)) {
     context.report({
       loc: comment.loc,
       messageId: 'orphanTodo',
-      data: ORPHAN_MESSAGE_DATA[mode],
-      suggest: buildTodoSuggestions(comment, termMatch, needsReference, needsDate)
+      data: ORPHAN_MESSAGE_DATA[config.mode],
+      suggest: buildTodoSuggestions(comment, termMatch, missingInEither, needsReference, needsDate)
     });
   }
 
-  if (parsedDate !== null && checkExpired && parsedDate.getTime() < todayUtcMs) {
+  if (
+    effectiveDeadline !== null &&
+    config.checkExpired &&
+    effectiveDeadline.date.getTime() < todayUtcMs
+  ) {
     context.report({
       loc: comment.loc,
       messageId: 'expiredTodo',
-      data: { date: dateMatch as string }
+      data: { date: effectiveDeadline.raw },
+      suggest: buildExpiredSuggestions(sourceCode, comment, effectiveDeadline)
     });
   }
 };
@@ -244,6 +249,11 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
             type: 'array',
             items: { type: 'string', minLength: 1 },
             minItems: 1
+          },
+          location: { type: 'string', enum: ['start', 'anywhere'] },
+          ignore: {
+            type: 'array',
+            items: { type: 'string', minLength: 1 }
           }
         },
         additionalProperties: false
@@ -258,17 +268,24 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
         'Insert an issue reference placeholder (#ISSUE) after the TODO keyword.',
       addDatePlaceholder: 'Insert a deadline placeholder (YYYY-MM-DD) after the TODO keyword.',
       addReferenceAndDatePlaceholder:
-        'Insert deadline and issue reference placeholders after the TODO keyword.'
+        'Insert deadline and issue reference placeholders after the TODO keyword.',
+      extendDeadline: 'Replace the expired deadline with a new YYYY-MM-DD placeholder.',
+      removeExpiredTodo: 'Remove this expired TODO comment.'
     }
   },
   defaultOptions: [defaultOptions],
   create(context) {
     const rawOption = context.options[0];
     const options = { ...defaultOptions, ...(rawOption ?? {}) };
-    const mode = resolveRequirementMode(rawOption);
     const sourceCode = resolveSourceCode(context);
-    const termsMatcher = compileTermsMatcher(options.terms);
-    const customRefRegexes = compileReferencePatterns(options.referencePatterns);
+    const config: CompiledTodoConfig = {
+      termsMatcher: compileTermsMatcher(options.terms),
+      customRefRegexes: compileRegexList(options.referencePatterns, 'referencePatterns'),
+      ignoreRegexes: compileRegexList(options.ignore, 'ignore'),
+      location: options.location,
+      mode: resolveRequirementMode(rawOption),
+      checkExpired: options.checkExpired
+    };
 
     return {
       Program() {
@@ -276,15 +293,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
         const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 
         for (const comment of sourceCode.getAllComments()) {
-          inspectTodoComment(
-            comment,
-            termsMatcher,
-            customRefRegexes,
-            mode,
-            options.checkExpired,
-            todayUtcMs,
-            context
-          );
+          inspectTodoComment(comment, sourceCode, config, todayUtcMs, context);
         }
       }
     };

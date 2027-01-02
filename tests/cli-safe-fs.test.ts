@@ -5,7 +5,7 @@ import path from 'node:path';
 import { generateAiRules, VALID_AI_TOOLS } from '../src/cli/ai-rules';
 import {
   fileExists,
-  readJson,
+  readJsonStrict,
   readText,
   removeFileIfExists,
   writeJson,
@@ -39,7 +39,9 @@ describe('CLI safe workspace file helpers', () => {
     fs.symlinkSync(canaryEslint, path.join(workspaceDir, 'eslint.config.mjs'));
 
     expect(() => fileExists(workspaceDir, 'package.json')).toThrow(/symbolic link.*package\.json/i);
-    expect(() => readJson(workspaceDir, 'package.json')).toThrow(/symbolic link.*package\.json/i);
+    expect(() => readJsonStrict(workspaceDir, 'package.json')).toThrow(
+      /symbolic link.*package\.json/i
+    );
     expect(() => writeJson(workspaceDir, 'package.json', { name: 'pwned' })).toThrow(
       /symbolic link.*package\.json/i
     );
@@ -92,7 +94,9 @@ describe('CLI safe workspace file helpers', () => {
     );
     expect(() => writeText(workspaceDir, outsideFile, 'pwned')).toThrow(/outside workspace/i);
     expect(() => readText(workspaceDir, '../outside/escape.txt')).toThrow(/outside workspace/i);
-    expect(() => readJson(workspaceDir, '../outside/escape.txt')).toThrow(/outside workspace/i);
+    expect(() => readJsonStrict(workspaceDir, '../outside/escape.txt')).toThrow(
+      /outside workspace/i
+    );
     expect(() => removeFileIfExists(workspaceDir, '../outside/escape.txt')).toThrow(
       /outside workspace/i
     );
@@ -106,14 +110,16 @@ describe('CLI safe workspace file helpers', () => {
     expect(readText(workspaceDir, 'nested/dir/hello.txt')).toBe('hello world');
 
     writeJson(workspaceDir, 'config/data.json', { ok: true, count: 2 });
-    expect(readJson<{ ok: boolean; count: number }>(workspaceDir, 'config/data.json')).toEqual({
+    expect(
+      readJsonStrict<{ ok: boolean; count: number }>(workspaceDir, 'config/data.json')
+    ).toEqual({
       ok: true,
       count: 2
     });
 
-    expect(readJson(workspaceDir, 'does-not-exist.json')).toBeNull();
+    expect(() => readJsonStrict(workspaceDir, 'does-not-exist.json')).toThrow(/ENOENT/);
     writeText(workspaceDir, 'broken.json', '{not valid json');
-    expect(readJson(workspaceDir, 'broken.json')).toBeNull();
+    expect(() => readJsonStrict(workspaceDir, 'broken.json')).toThrow(SyntaxError);
 
     removeFileIfExists(workspaceDir, 'nested/dir/hello.txt');
     expect(fileExists(workspaceDir, 'nested/dir/hello.txt')).toBe(false);
