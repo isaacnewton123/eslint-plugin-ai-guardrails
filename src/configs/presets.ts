@@ -1,4 +1,4 @@
-import type { TSESLint } from '@typescript-eslint/utils';
+import type { Linter } from 'eslint';
 
 export const TYPESCRIPT_FILE_GLOBS: readonly string[] = ['**/*.{ts,tsx,mts,cts}'];
 
@@ -7,21 +7,21 @@ export const RELAXED_RULES = {
   'ai-guardrails/max-function-lines': ['warn', { max: 80 }],
   'ai-guardrails/no-orphan-todos': 'warn',
   'ai-guardrails/no-ai-obvious-comments': 'warn'
-} as const satisfies TSESLint.Linter.RulesRecord;
+} satisfies Linter.RulesRecord;
 
 export const RECOMMENDED_RULES = {
   'ai-guardrails/max-file-lines': 'warn',
   'ai-guardrails/max-function-lines': 'warn',
   'ai-guardrails/no-orphan-todos': 'error',
   'ai-guardrails/no-ai-obvious-comments': 'warn'
-} as const satisfies TSESLint.Linter.RulesRecord;
+} satisfies Linter.RulesRecord;
 
 export const STRICT_RULES = {
   'ai-guardrails/max-file-lines': ['error', { max: 200 }],
   'ai-guardrails/max-function-lines': ['error', { max: 30 }],
   'ai-guardrails/no-orphan-todos': ['error', { requireReference: true, requireDate: true }],
   'ai-guardrails/no-ai-obvious-comments': 'error'
-} as const satisfies TSESLint.Linter.RulesRecord;
+} satisfies Linter.RulesRecord;
 
 const cloneValue = (value: unknown): unknown => {
   if (Array.isArray(value)) {
@@ -37,15 +37,15 @@ const cloneValue = (value: unknown): unknown => {
   return value;
 };
 
-export const cloneRules = (rules: TSESLint.Linter.RulesRecord): TSESLint.Linter.RulesRecord => {
-  const cloned: TSESLint.Linter.RulesRecord = {};
+export const cloneRules = (rules: Linter.RulesRecord): Linter.RulesRecord => {
+  const cloned: Linter.RulesRecord = {};
   for (const [ruleName, ruleEntry] of Object.entries(rules)) {
-    cloned[ruleName] = cloneValue(ruleEntry) as TSESLint.Linter.RuleEntry;
+    cloned[ruleName] = cloneValue(ruleEntry) as Linter.RuleEntry;
   }
   return cloned;
 };
 
-export const createLegacyConfig = (rules: TSESLint.Linter.RulesRecord): TSESLint.Linter.Config => ({
+export const createLegacyConfig = (rules: Linter.RulesRecord): Linter.LegacyConfig => ({
   plugins: ['ai-guardrails'],
   overrides: [
     {

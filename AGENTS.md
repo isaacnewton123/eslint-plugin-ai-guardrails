@@ -40,7 +40,7 @@ npx publint --pack npm
 # 7. Validate TypeScript types with @arethetypeswrong/cli (requires Node >= 20)
 npx @arethetypeswrong/cli --pack
 
-# 8. Run tarball smoke tests (ESLint v9 flat config, ESLint v8 legacy eslintrc, and CLI bins)
+# 8. Run tarball smoke tests (ESLint v9/v10 flat config, ESLint v8 legacy eslintrc, typed eslint.config.ts, and CLI bins)
 npm run test:smoke
 
 # 9. Run Jest unit and integration tests (with coverage threshold checks)
@@ -53,4 +53,4 @@ npm run test:coverage
 - **Build first**: `npm run build` must run before `npm run lint`, `npm run check:version`, `npx publint --pack npm`, `npx @arethetypeswrong/cli --pack`, and `npm run test:smoke`. `eslint.config.mjs` dogfoods `./dist/index.mjs` on `src/**/*.ts`.
 - **Node version**: CI runs on Node 18, 20, and 22 (`engines.node >= 18.0.0`). `npx @arethetypeswrong/cli --pack` requires Node 20 or newer and is skipped on Node 18 in CI.
 - **Pre-commit hooks**: `.husky/pre-commit` blocks disallowed artifacts (`test-output.txt`, `bun.lock`, `bun.lockb`, `*.log`, `*.tgz`) and runs `lint-staged` (`prettier --write` and `eslint --max-warnings 0` on staged `.ts`, `.js`, and `.mjs` files; `prettier --write` on staged `.json`, `.md`, `.yml`, and `.yaml` files).
-- **Compatibility**: Keep `peerDependencies.eslint` at `^8.0.0 || ^9.0.0`, preserve `src/configs/recommended.ts` and `src/rules/utils/source-code.ts`, and do not weaken or disable `ai-guardrails/*` rules in `src/`.
+- **Compatibility**: Keep `peerDependencies.eslint` at `^8.0.0 || ^9.0.0 || ^10.0.0`, preserve `src/configs/recommended.ts` and `src/rules/utils/source-code.ts`, and do not weaken or disable `ai-guardrails/*` rules in `src/`.
