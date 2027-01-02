@@ -24,33 +24,57 @@ const KIRO_FOOTER = `
 <!-- KIRO-INSTRUCTION: Enforce strict comment density and quality compliance across all code generation tasks. -->
 `;
 
-export const AI_RULE_PLATFORMS = [
+export const VALID_AI_RULE_PLATFORMS = ['windsurf', 'cursor', 'agents', 'kiro'] as const;
+export type AiRulePlatformId = (typeof VALID_AI_RULE_PLATFORMS)[number];
+
+export type AiRulePlatform = {
+  id: AiRulePlatformId;
+  name: string;
+  content: string;
+};
+
+export const AI_RULE_PLATFORMS: readonly AiRulePlatform[] = [
   {
+    id: 'windsurf',
     name: '.windsurf/rules/ai-guardrails.md',
     content: `---\ntrigger: always_on\n---${AI_INSTRUCTION}`
   },
   {
+    id: 'cursor',
     name: '.cursor/rules/ai-guardrails.md',
     content: `---\nalwaysApply: true\n---${AI_INSTRUCTION}`
   },
   {
+    id: 'agents',
     name: '.agents/rules/ai-guardrails.md',
     content: AI_INSTRUCTION.trim()
   },
   {
+    id: 'kiro',
     name: '.kiro/steering/ai-guardrails.md',
     content: `---\ninclusion: always\n---${AI_INSTRUCTION}\n${KIRO_FOOTER}`
   }
 ];
 
+export const getSelectedAiRulePlatforms = (
+  platforms?: readonly AiRulePlatformId[]
+): readonly AiRulePlatform[] => {
+  if (!platforms) {
+    return AI_RULE_PLATFORMS;
+  }
+  const selected = new Set<AiRulePlatformId>(platforms);
+  return AI_RULE_PLATFORMS.filter((platform) => selected.has(platform.id));
+};
+
 export type GenerateAiRulesOptions = {
   force?: boolean;
+  platforms?: readonly AiRulePlatformId[];
 };
 
 export const generateAiRules = (cwd: string, options: GenerateAiRulesOptions = {}): void => {
   console.log(c.cyan('\n🤖 Configuring AI assistant guardrails...'));
 
-  for (const platform of AI_RULE_PLATFORMS) {
+  for (const platform of getSelectedAiRulePlatforms(options.platforms)) {
     const exists = fileExists(cwd, platform.name);
     if (exists && !options.force) {
       console.log(c.yellow(`⏭️  Skipped existing ${platform.name} (pass --force to overwrite)`));

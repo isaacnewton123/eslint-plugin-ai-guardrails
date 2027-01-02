@@ -178,6 +178,91 @@ ruleTester.run('no-ai-obvious-comments', rule, {
       options: [{ maxInlineLines: 5 }]
     },
     {
+      // Plain English prose is not flagged as commented-out code
+      code: `
+        // Handles the type of error returned by the gateway
+        // Maps input => output using the class name registry
+        // Wait until the function call completes before retrying
+        // Let users retry and export results or import settings
+        const ok = true;
+        ${generateLines(20)}
+      `,
+      options: [{ maxInlineLines: 4 }]
+    },
+    {
+      // Directives are exempt from commented-out code detection
+      code: `
+        // eslint-disable-next-line -- const x = 1;
+        // @ts-expect-error const x = 1;
+        const x = 1;
+        ${generateLines(20)}
+      `
+    },
+    {
+      // Expanded docstrings (4-10 lines) on classes, methods, interfaces, type aliases, enums, and JSDoc
+      code: `
+        /**
+         * Line 1
+         * Line 2
+         * Line 3
+         * Line 4
+         */
+        export class OrderService {
+          /**
+           * Method line 1
+           * Method line 2
+           * Method line 3
+           * Method line 4
+           */
+          process() {
+            return 1;
+          }
+        }
+        // Line 1
+        // Line 2
+        // Line 3
+        // Line 4
+        export interface OrderConfig {
+          id: string;
+        }
+        // Line 1
+        // Line 2
+        // Line 3
+        // Line 4
+        export type OrderId = string;
+        // Line 1
+        // Line 2
+        // Line 3
+        // Line 4
+        export enum OrderStatus {
+          Pending
+        }
+        ${generateLines(120)}
+      `
+    },
+    {
+      // Short explanatory "Why" comments (<= 6 words) with single-token overlap are not flagged
+      code: `
+        // Retry on flaky 503 responses
+        export function retry() {
+          return true;
+        }
+        // Cache result for performance
+        const result = retry();
+        ${generateLines(20)}
+      `
+    },
+    {
+      // Tracked TODO/FIXME/HACK lines exceeding 80 chars are exempt from horizontalLimit
+      code: `
+        // TODO(ENG-412): remove this compatibility shim once the upstream API migration finishes completely
+        // FIXME #123: handle intermittent timeout from the legacy payment provider endpoint in production
+        // HACK(2027-08-01): temporary workaround for Safari flexbox rounding until browser patch ships
+        const ok = true;
+        ${generateLines(20)}
+      `
+    },
+    {
       // Per-check toggles suppress only disabled checks
       code: `
         // const x = 10;
@@ -199,18 +284,16 @@ ruleTester.run('no-ai-obvious-comments', rule, {
   ],
   invalid: [
     {
-      // Invalid density (< 50 lines, > 30%)
-      code: `
-        // 1
-        // 2
-        // 3
-        const x = 1;
-        // 4
-        // 5
-        const y = 2;
-        const z = 3;
-      `,
-      errors: [{ messageId: 'densityLimit' }]
+      // Invalid density (< 50 lines, > 30%) reports on line 1 only
+      code: `// 1
+// 2
+// 3
+const x = 1;
+// 4
+// 5
+const y = 2;
+const z = 3;`,
+      errors: [{ messageId: 'densityLimit', line: 1, endLine: 1 }]
     },
     {
       // Invalid density (>= 50 lines, > 20%)
@@ -499,6 +582,30 @@ ruleTester.run('no-ai-obvious-comments', rule, {
       errors: [{ messageId: 'verticalLimitInline', line: 3, endLine: 6 }]
     },
     {
+      // High-overlap short restatement comment is still flagged as obviousComment
+      code: `
+        // user guest
+        const user = 'guest';
+        ${generateLines(20)}
+      `,
+      errors: [
+        {
+          messageId: 'obviousComment',
+          line: 2,
+          endLine: 2,
+          suggestions: [
+            {
+              messageId: 'removeObviousComment',
+              output: `
+        const user = 'guest';
+        ${generateLines(20)}
+      `
+            }
+          ]
+        }
+      ]
+    },
+    {
       // Multi-block input exercising both in-loop flush and post-loop flush with exact line spans
       code: `
         // 1
@@ -551,6 +658,30 @@ describe('no-ai-obvious-comments validation and non-destructive fix behavior', (
         { filename: 'sample.ts' }
       )
     ).toThrow(/Invalid ignorePattern/i);
+  });
+
+  it('flags genuine commented-out code declarations and expressions without flagging prose', () => {
+    const linter = new Linter({ configType: 'flat' });
+    const code = [
+      '// function oldHandler(req) {',
+      '// class LegacyService {',
+      '// interface OldConfig {',
+      '// type LegacyId = string;',
+      "// import { foo } from './bar';",
+      '// export const legacy = true;',
+      '// (x) => { return x; }',
+      '// if (a === b) {',
+      'const ok = true;',
+      generateLines(40)
+    ].join('\n');
+
+    const messages = linter.verify(
+      code,
+      [createFlatConfig(['warn', { checkVerticalLimits: false }])],
+      { filename: 'sample.ts' }
+    );
+    const codeErrors = messages.filter((m) => m.messageId === 'commentedOutCode');
+    expect(codeErrors).toHaveLength(8);
   });
 
   it('does not auto-modify files during eslint --fix (verifyAndFix)', () => {

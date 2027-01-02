@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { generateAiRules } from '../src/cli/ai-rules';
-import { parseCliArgs } from '../src/cli/options';
+import { DEFAULT_CLI_OPTIONS, parseCliArgs } from '../src/cli/options';
+import { buildInitPlan } from '../src/cli/planner';
 import { backupFile, detectPackageManager, detectProject } from '../src/cli/utils';
 
 const repoRoot = path.resolve(__dirname, '..');
@@ -67,15 +68,50 @@ describe('CLI unit helpers: parseCliArgs, detectProject, backupFile', () => {
       force: true,
       skipAiRules: true,
       skipInstall: true,
-      help: false
+      help: false,
+      version: false
     });
 
     const shortParsed = parseCliArgs(['init', '-y']);
     expect(shortParsed.error).toBeUndefined();
     expect(shortParsed.options.yes).toBe(true);
 
+    const versionParsed = parseCliArgs(['--version']);
+    expect(versionParsed.error).toBeUndefined();
+    expect(versionParsed.options.version).toBe(true);
+
+    const shortVersionParsed = parseCliArgs(['-v']);
+    expect(shortVersionParsed.error).toBeUndefined();
+    expect(shortVersionParsed.options.version).toBe(true);
+
+    const filteredAiRules = parseCliArgs(['init', '--ai-rules=cursor,windsurf']);
+    expect(filteredAiRules.error).toBeUndefined();
+    expect(filteredAiRules.options.aiRules).toEqual(['cursor', 'windsurf']);
+
+    const invalidAiRules = parseCliArgs(['init', '--ai-rules=cursor,invalid-ide']);
+    expect(invalidAiRules.error).toMatch(/Invalid --ai-rules/i);
+
     const invalid = parseCliArgs(['init', '--not-a-real-flag']);
     expect(invalid.error).toBeDefined();
+  });
+
+  it('includes @eslint/js in Vite and Next.js additionalDevDeps and omits react-refresh in Next.js', () => {
+    const vitePlan = buildInitPlan(
+      workspaceDir,
+      { dependencies: { vite: '^6.0.0' } },
+      DEFAULT_CLI_OPTIONS
+    );
+    expect(vitePlan.additionalDevDeps).toContain('@eslint/js');
+    expect(vitePlan.missingDeps).toContain('@eslint/js');
+
+    const nextPlan = buildInitPlan(
+      workspaceDir,
+      { dependencies: { next: '^15.0.0' } },
+      DEFAULT_CLI_OPTIONS
+    );
+    expect(nextPlan.additionalDevDeps).toContain('@eslint/js');
+    expect(nextPlan.additionalDevDeps).not.toContain('eslint-plugin-react-refresh');
+    expect(nextPlan.missingDeps).toContain('@eslint/js');
   });
 
   it('does not classify non-Elysia Bun repos with bun.lock or bun.lockb as Elysia', () => {
@@ -350,5 +386,84 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
     expect(updatedPkg.scripts['lint:watch']).toContain('yarn dlx nodemon');
     expect(JSON.stringify(updatedPkg.scripts)).not.toContain('bun run');
     expect(JSON.stringify(updatedPkg.scripts)).not.toContain('bunx');
+  });
+
+  it('prints package version for --version and -v and exits 0', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')) as {
+      version: string;
+    };
+
+    const longRes = runBuiltCli(rootDir, ['--version'], { ignoreStdin: true });
+    expect(longRes.status).toBe(0);
+    expect(longRes.stdout.trim()).toBe(pkg.version);
+
+    const shortRes = runBuiltCli(rootDir, ['-v'], { ignoreStdin: true });
+    expect(shortRes.status).toBe(0);
+    expect(shortRes.stdout.trim()).toBe(pkg.version);
+  });
+
+  it('exits 1 with stderr usage error on unknown subcommand or unknown flag', () => {
+    const unknownCmd = runBuiltCli(rootDir, ['bogus'], { ignoreStdin: true });
+    expect(unknownCmd.status).toBe(1);
+    expect(unknownCmd.stderr).toContain('Unknown command: bogus');
+    expect(unknownCmd.stderr).toContain('Usage:');
+
+    const unknownFlag = runBuiltCli(rootDir, ['init', '--bogus'], { ignoreStdin: true });
+    expect(unknownFlag.status).toBe(1);
+    expect(unknownFlag.stderr).toContain('--bogus');
+    expect(unknownFlag.stderr).toContain('Usage:');
+  });
+
+  it('surfaces package.json SyntaxError clearly before prompting', () => {
+    fs.writeFileSync(path.join(rootDir, 'package.json'), '{ "name": "broken", }\n', 'utf8');
+
+    const res = runBuiltCli(rootDir, ['init'], { ignoreStdin: true });
+    expect(res.status).toBe(1);
+    expect(res.stderr).toContain('Invalid JSON in package.json:');
+    expect(res.stdout).not.toContain('Proceed?');
+  });
+
+  it('generates only selected AI rule files when --ai-rules=<platforms> is passed', () => {
+    fs.writeFileSync(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify({ name: 'ai-rules-filter', version: '1.0.0' }, null, 2),
+      'utf8'
+    );
+
+    const res = runBuiltCli(
+      rootDir,
+      ['init', '--yes', '--skip-install', '--ai-rules=cursor,kiro'],
+      { ignoreStdin: true }
+    );
+    expect(res.status).toBe(0);
+    expect(fs.existsSync(path.join(rootDir, '.cursor/rules/ai-guardrails.md'))).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, '.kiro/steering/ai-guardrails.md'))).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, '.windsurf/rules/ai-guardrails.md'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, '.agents/rules/ai-guardrails.md'))).toBe(false);
+  });
+
+  it('handles generic ESLint v8 .eslintrc.json safely under safe mode and backs up + removes under --force', () => {
+    fs.writeFileSync(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify({ name: 'generic-v8', version: '1.0.0' }, null, 2),
+      'utf8'
+    );
+    fs.writeFileSync(path.join(rootDir, '.eslintrc.json'), '{"root":true}\n', 'utf8');
+
+    const safeRes = runBuiltCli(rootDir, ['init', '--yes', '--skip-install', '--skip-ai-rules'], {
+      ignoreStdin: true
+    });
+    expect(safeRes.status).toBe(0);
+    expect(fs.existsSync(path.join(rootDir, '.eslintrc.json'))).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, 'eslint.config.mjs'))).toBe(true);
+
+    const forceRes = runBuiltCli(
+      rootDir,
+      ['init', '--yes', '--force', '--skip-install', '--skip-ai-rules'],
+      { ignoreStdin: true }
+    );
+    expect(forceRes.status).toBe(0);
+    expect(fs.existsSync(path.join(rootDir, '.eslintrc.json'))).toBe(false);
+    expect(fs.readFileSync(path.join(rootDir, '.eslintrc.json.bak'), 'utf8')).toBe('{"root":true}\n');
   });
 });

@@ -97,21 +97,88 @@ export const isFunctionNode = (node: TSESTree.Node | null | undefined): boolean 
   return false;
 };
 
-export const hasTokenOverlap = (
+export const isDocstringTargetNode = (node: TSESTree.Node | null | undefined): boolean => {
+  if (!node) return false;
+  if (
+    isFunctionNode(node) ||
+    node.type === 'ClassDeclaration' ||
+    node.type === 'ClassExpression' ||
+    node.type === 'MethodDefinition' ||
+    node.type === 'TSInterfaceDeclaration' ||
+    node.type === 'TSTypeAliasDeclaration' ||
+    node.type === 'TSEnumDeclaration'
+  ) {
+    return true;
+  }
+  if (node.type === 'VariableDeclaration') {
+    return node.declarations.some((d) => d.init && isDocstringTargetNode(d.init));
+  }
+  if (node.type === 'ExportNamedDeclaration' || node.type === 'ExportDefaultDeclaration') {
+    return isDocstringTargetNode(node.declaration);
+  }
+  return false;
+};
+
+const unwrapClassDeclaration = (
+  node: TSESTree.Node | null | undefined
+): TSESTree.ClassDeclaration | null => {
+  if (!node) return null;
+  if (node.type === 'ClassDeclaration') return node;
+  if (
+    (node.type === 'ExportNamedDeclaration' || node.type === 'ExportDefaultDeclaration') &&
+    node.declaration?.type === 'ClassDeclaration'
+  ) {
+    return node.declaration;
+  }
+  return null;
+};
+
+export const isPrecedingClassMethod = (
+  prevStatement: TSESTree.ProgramStatement | undefined,
+  blockEndLine: number,
+  lines: readonly string[]
+): boolean => {
+  const classDecl = unwrapClassDeclaration(prevStatement);
+  if (!classDecl) return false;
+
+  for (const member of classDecl.body.body) {
+    if (member.type !== 'MethodDefinition' || !member.loc) continue;
+    const memberLine = member.loc.start.line;
+    if (memberLine <= blockEndLine) continue;
+
+    let onlyBlank = true;
+    for (let line = blockEndLine + 1; line < memberLine; line++) {
+      if (lines[line - 1]?.trim() !== '') {
+        onlyBlank = false;
+        break;
+      }
+    }
+    if (onlyBlank) return true;
+  }
+
+  return false;
+};
+
+export const countTokenOverlap = (
   statement: TSESTree.Node,
   commentWords: Set<string>,
   statementTokenCache: Map<TSESTree.Node, StatementTokenState>,
-  visitorKeys: VisitorKeysMap | undefined
-): boolean => {
+  visitorKeys: VisitorKeysMap | undefined,
+  requiredCount: number
+): number => {
   let state = statementTokenCache.get(statement);
   if (!state) {
     state = { tokens: new Set<string>(), stack: [statement] };
     statementTokenCache.set(statement, state);
   }
 
+  const matchedWords = new Set<string>();
   for (const word of commentWords) {
     if (state.tokens.has(word)) {
-      return true;
+      matchedWords.add(word);
+      if (matchedWords.size >= requiredCount) {
+        return matchedWords.size;
+      }
     }
   }
 
@@ -119,29 +186,55 @@ export const hasTokenOverlap = (
     const current = state.stack.pop();
     if (!current) continue;
 
-    let matched = false;
-
     if (current.type === 'Identifier') {
       const lower = current.name.toLowerCase();
       state.tokens.add(lower);
       if (commentWords.has(lower)) {
-        matched = true;
+        matchedWords.add(lower);
       }
     } else if (current.type === 'Literal' && typeof current.value === 'string') {
       for (const word of extractWords(current.value)) {
         state.tokens.add(word);
         if (commentWords.has(word)) {
-          matched = true;
+          matchedWords.add(word);
         }
       }
     }
 
     pushChildNodes(current, state.stack, visitorKeys);
 
-    if (matched) {
-      return true;
+    if (matchedWords.size >= requiredCount) {
+      return matchedWords.size;
     }
   }
 
-  return false;
+  return matchedWords.size;
+};
+
+export const hasTokenOverlap = (
+  statement: TSESTree.Node,
+  commentWords: Set<string>,
+  statementTokenCache: Map<TSESTree.Node, StatementTokenState>,
+  visitorKeys: VisitorKeysMap | undefined
+): boolean =>
+  countTokenOverlap(statement, commentWords, statementTokenCache, visitorKeys, 1) >= 1;
+
+export const hasHighOverlapRatio = (
+  statement: TSESTree.Node,
+  commentWords: Set<string>,
+  statementTokenCache: Map<TSESTree.Node, StatementTokenState>,
+  visitorKeys: VisitorKeysMap | undefined
+): boolean => {
+  if (commentWords.size > 6) return false;
+  const requiredOverlap =
+    commentWords.size === 1 ? 1 : Math.max(2, Math.ceil(commentWords.size * 0.6));
+  return (
+    countTokenOverlap(
+      statement,
+      commentWords,
+      statementTokenCache,
+      visitorKeys,
+      requiredOverlap
+    ) >= requiredOverlap
+  );
 };

@@ -1,6 +1,7 @@
 import { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { type CommentBlock, groupCommentBlocks } from './utils/comment-blocks';
 import { getCommentRemovalRange } from './utils/comment-fix';
+import { isCommentedOutCode, isJsDocBlock, isTrackedTodoLine } from './utils/comment-heuristics';
 import { getRuleDocUrl } from './utils/docs-url';
 import {
   DEFAULT_OBVIOUS_COMMENTS_OPTIONS,
@@ -9,14 +10,17 @@ import {
   type ResolvedObviousCommentsOptions,
   resolveObviousCommentsOptions
 } from './utils/obvious-comments-options';
+import { getFirstLineLoc } from './utils/report-loc';
 import { resolveSourceCode } from './utils/source-code';
 import {
   type StatementTokenState,
   type VisitorKeysMap,
   extractWords,
+  hasHighOverlapRatio,
   hasTokenOverlap,
-  isFunctionNode,
-  isIncrementLikeStatement
+  isDocstringTargetNode,
+  isIncrementLikeStatement,
+  isPrecedingClassMethod
 } from './utils/comment-ast';
 
 type MessageIds =
@@ -41,8 +45,6 @@ const TRIGGER_WORDS = [
   'decrement',
   'counter'
 ];
-const COMMENTED_CODE_REGEX =
-  /(?:const|let|var|function|class|interface|type|import|export)\s+\w+|(?:=>)|(?:===|!==)/i;
 const URL_REGEX = /https?:\/\/\S+/iu;
 
 const collectCommentLinesAndReportCode = (
@@ -58,21 +60,18 @@ const collectCommentLinesAndReportCode = (
       commentedLineNumbers.add(i);
     }
 
-    if (options.checkCommentedOutCode && COMMENTED_CODE_REGEX.test(comment.value)) {
-      const trimmed = comment.value.trim();
-      if (!trimmed.startsWith('eslint-') && !trimmed.startsWith('@ts-')) {
-        context.report({
-          loc: comment.loc,
-          messageId: 'commentedOutCode',
-          suggest: [
-            {
-              messageId: 'removeCommentedOutCode',
-              fix: (fixer) =>
-                fixer.removeRange(getCommentRemovalRange(sourceCode, [comment]))
-            }
-          ]
-        });
-      }
+    if (options.checkCommentedOutCode && isCommentedOutCode(comment.value)) {
+      context.report({
+        loc: comment.loc,
+        messageId: 'commentedOutCode',
+        suggest: [
+          {
+            messageId: 'removeCommentedOutCode',
+            fix: (fixer) =>
+              fixer.removeRange(getCommentRemovalRange(sourceCode, [comment]))
+          }
+        ]
+      });
     }
   }
 
@@ -82,7 +81,6 @@ const collectCommentLinesAndReportCode = (
 const reportHorizontalAndDensity = (
   lines: string[],
   commentedLineNumbers: Set<number>,
-  program: TSESTree.Program,
   options: ResolvedObviousCommentsOptions,
   context: RuleContext
 ): void => {
@@ -91,6 +89,7 @@ const reportHorizontalAndDensity = (
       const lineStr = lines[lineNum - 1];
       if (lineStr.length <= options.maxLineLength) continue;
       if (options.ignoreUrls && URL_REGEX.test(lineStr)) continue;
+      if (isTrackedTodoLine(lineStr)) continue;
       if (options.ignorePattern && options.ignorePattern.test(lineStr)) continue;
 
       context.report({
@@ -114,7 +113,7 @@ const reportHorizontalAndDensity = (
 
     if (density > densityThreshold) {
       context.report({
-        node: program,
+        loc: getFirstLineLoc(lines),
         messageId: 'densityLimit',
         data: {
           percent: density.toFixed(1),
@@ -128,14 +127,19 @@ const reportHorizontalAndDensity = (
 const reportVerticalLimit = (
   block: CommentBlock,
   isOutsidePrevStatement: boolean,
+  prevStatement: TSESTree.ProgramStatement | undefined,
   nextStatement: TSESTree.ProgramStatement | undefined,
+  lines: readonly string[],
   options: ResolvedObviousCommentsOptions,
   context: RuleContext
 ): void => {
   if (!options.checkVerticalLimits) return;
 
   const blockLineCount = block.endLine - block.startLine + 1;
-  const isDocstring = isOutsidePrevStatement && isFunctionNode(nextStatement);
+  const isDocstring =
+    isJsDocBlock(block) ||
+    (isOutsidePrevStatement && isDocstringTargetNode(nextStatement)) ||
+    (!isOutsidePrevStatement && isPrecedingClassMethod(prevStatement, block.endLine, lines));
 
   if (isDocstring && blockLineCount > options.maxDocstringLines) {
     context.report({
@@ -188,8 +192,9 @@ const reportObviousComment = (
   const hasTriggerWords = TRIGGER_WORDS.some((word) => commentWords.has(word));
   const isObvious =
     obviousIncrementComment ||
-    ((hasTriggerWords || commentWords.size <= 6) &&
-      hasTokenOverlap(nextStatement, commentWords, statementTokenCache, visitorKeys));
+    (hasTriggerWords &&
+      hasTokenOverlap(nextStatement, commentWords, statementTokenCache, visitorKeys)) ||
+    hasHighOverlapRatio(nextStatement, commentWords, statementTokenCache, visitorKeys);
 
   if (isObvious) {
     context.report({
@@ -234,7 +239,15 @@ const inspectCommentBlocks = (
     const isOutsidePrevStatement =
       !prevStatement?.loc || block.endLine > prevStatement.loc.end.line;
 
-    reportVerticalLimit(block, isOutsidePrevStatement, nextStatement, options, context);
+    reportVerticalLimit(
+      block,
+      isOutsidePrevStatement,
+      prevStatement,
+      nextStatement,
+      sourceCode.lines,
+      options,
+      context
+    );
     if (options.checkObviousComments) {
       reportObviousComment(
         block,
@@ -294,7 +307,6 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
         reportHorizontalAndDensity(
           sourceCode.lines,
           commentedLineNumbers,
-          program,
           options,
           context
         );
