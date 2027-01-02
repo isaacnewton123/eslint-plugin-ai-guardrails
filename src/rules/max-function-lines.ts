@@ -1,4 +1,5 @@
 import { TSESLint, TSESTree } from '@typescript-eslint/utils';
+import { getRuleDocUrl } from './utils/docs-url';
 import { createEffectiveLineCounter, type EffectiveLineCounter } from './utils/effective-lines';
 import { resolveSourceCode } from './utils/source-code';
 
@@ -55,7 +56,8 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
   meta: {
     type: 'suggestion',
     docs: {
-      description: 'Limit function and method length to avoid god functions.'
+      description: 'Limit function and method length to avoid god functions.',
+      url: getRuleDocUrl('max-function-lines')
     },
     schema: [
       {

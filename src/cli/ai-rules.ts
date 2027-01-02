@@ -1,5 +1,5 @@
 import { c } from './colors';
-import { writeText } from './utils';
+import { backupFile, fileExists, writeText } from './utils';
 
 const AI_INSTRUCTION = `
 # AI-Guardrails Mandatory Instructions
@@ -24,7 +24,7 @@ const KIRO_FOOTER = `
 <!-- KIRO-INSTRUCTION: Enforce strict comment density and quality compliance across all code generation tasks. -->
 `;
 
-const PLATFORMS = [
+export const AI_RULE_PLATFORMS = [
   {
     name: '.windsurf/rules/ai-guardrails.md',
     content: `---\ntrigger: always_on\n---${AI_INSTRUCTION}`
@@ -43,10 +43,27 @@ const PLATFORMS = [
   }
 ];
 
-export const generateAiRules = (cwd: string) => {
+export type GenerateAiRulesOptions = {
+  force?: boolean;
+};
+
+export const generateAiRules = (cwd: string, options: GenerateAiRulesOptions = {}): void => {
   console.log(c.cyan('\n🤖 Configuring AI assistant guardrails...'));
 
-  for (const platform of PLATFORMS) {
+  for (const platform of AI_RULE_PLATFORMS) {
+    const exists = fileExists(cwd, platform.name);
+    if (exists && !options.force) {
+      console.log(c.yellow(`⏭️  Skipped existing ${platform.name} (pass --force to overwrite)`));
+      continue;
+    }
+
+    if (exists && options.force) {
+      const backupPath = backupFile(cwd, platform.name);
+      if (backupPath) {
+        console.log(c.cyan(`💾 Backed up ${platform.name} -> ${backupPath}`));
+      }
+    }
+
     writeText(cwd, platform.name, platform.content);
     console.log(c.green(`✨ Generated ${platform.name}`));
   }

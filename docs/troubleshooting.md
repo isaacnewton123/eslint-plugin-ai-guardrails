@@ -42,12 +42,21 @@ npm install --save-dev @typescript-eslint/parser
 
 ---
 
-## `npx eslint-plugin-ai-guardrails init` completely replaced my configs
+## Does `npx eslint-plugin-ai-guardrails init` overwrite my existing configs?
 
-Yes! As of the latest update, the smart CLI completely overwrites specific configuration files (like `tsconfig.json`, `eslint.config.js`/`eslint.config.mjs`, and `package.json` scripts) for frameworks like **Vite** and **Next.js** to strictly match the AI-Guardrails standards.
+No — by default, `npx eslint-plugin-ai-guardrails init` (and its `npx ai-guardrails init` alias) runs in **non-destructive safe mode**:
 
-If you are using a generic setup (e.g. NestJS), it will non-destructively inject the settings.
-You will always be prompted with `Proceed? (y/n)` before any destructive overwrites happen.
+- Existing `vite.config.ts`, `tsconfig*.json`, `eslint.config.{js,mjs}`, legacy `.eslintrc*`, and AI rule files are **preserved** untouched across **Vite**, **Next.js**, **Elysia**, and **Generic** setups.
+- Existing `package.json` script keys are **preserved**; only missing scripts (using your detected package manager and `--max-warnings 0`) are added.
+- For any skipped config files (including an existing generic `eslint.config.js` / `eslint.config.mjs`), the CLI prints copy-paste integration snippets so you can merge changes safely without corrupting existing exports.
+- Before making any changes, the CLI displays the detected framework and exact files affected and prompts `Proceed? (y/n)`.
+
+Useful flags:
+
+- Preview changes without writing to disk or installing packages: `npx ai-guardrails init --dry-run`
+- Run in CI or non-interactive shells without blocking on stdin: `npx ai-guardrails init --yes` (without `--yes`, non-interactive EOF stdin exits cleanly with usage instructions)
+- Opt into replacing existing configs/scripts/AI rules (automatically creates `.bak` backups first): `npx ai-guardrails init --force`
+- Skip AI rule files or dependency installation: `--skip-ai-rules`, `--skip-install`
 
 ---
 

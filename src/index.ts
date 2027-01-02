@@ -1,5 +1,13 @@
 import { TSESLint } from '@typescript-eslint/utils';
-import recommended, { RECOMMENDED_RULES, TYPESCRIPT_FILE_GLOBS } from './configs/recommended';
+import {
+  RECOMMENDED_RULES,
+  RELAXED_RULES,
+  STRICT_RULES,
+  TYPESCRIPT_FILE_GLOBS,
+  cloneRules,
+  createLegacyConfig
+} from './configs/presets';
+import recommended from './configs/recommended';
 import maxFileLines from './rules/max-file-lines';
 import maxFunctionLines from './rules/max-function-lines';
 import noOrphanTodos from './rules/no-orphan-todos';
@@ -13,7 +21,9 @@ const rules = {
 };
 
 const configs = {
-  recommended
+  relaxed: createLegacyConfig(RELAXED_RULES),
+  recommended,
+  strict: createLegacyConfig(STRICT_RULES)
 };
 
 /**
@@ -29,35 +39,77 @@ const loadParser = (): TSESLint.Linter.ParserModule | undefined => {
   }
 };
 
-const buildRecommendedFlatConfig = (pluginRef: TSESLint.Linter.Plugin) => ({
-  name: 'ai-guardrails/recommended',
+const buildFlatConfig = (
+  name: string,
+  presetRules: TSESLint.Linter.RulesRecord,
+  pluginRef: TSESLint.Linter.Plugin,
+  parser: TSESLint.Linter.ParserModule | undefined
+) => ({
+  name,
   files: [...TYPESCRIPT_FILE_GLOBS],
   plugins: {
     'ai-guardrails': pluginRef
   },
   languageOptions: {
-    parser: loadParser()
+    parser
   },
-  rules: { ...RECOMMENDED_RULES }
+  rules: cloneRules(presetRules)
 });
 
-type RecommendedFlatConfig = ReturnType<typeof buildRecommendedFlatConfig>;
+type GuardrailsFlatConfig = ReturnType<typeof buildFlatConfig>;
 
 /**
- * Build the flat-config container with a lazy cached getter for `recommended`.
- * The parser is resolved on first access to `flatConfigs.recommended` so that
- * importing the plugin does not eagerly load `@typescript-eslint/parser` and
- * never crashes when the optional peer dependency is absent.
+ * Build flat-config presets with lazy cached getters so importing the plugin
+ * does not eagerly load `@typescript-eslint/parser`.
  */
 const buildFlatConfigs = (pluginRef: TSESLint.Linter.Plugin) => {
-  let cachedRecommended: RecommendedFlatConfig | undefined;
+  let parserResolved = false;
+  let cachedParser: TSESLint.Linter.ParserModule | undefined;
+  let cachedRelaxed: GuardrailsFlatConfig | undefined;
+  let cachedRecommended: GuardrailsFlatConfig | undefined;
+  let cachedStrict: GuardrailsFlatConfig | undefined;
+
+  const getParser = (): TSESLint.Linter.ParserModule | undefined => {
+    if (!parserResolved) {
+      parserResolved = true;
+      cachedParser = loadParser();
+    }
+    return cachedParser;
+  };
 
   return {
-    get recommended(): RecommendedFlatConfig {
+    get relaxed(): GuardrailsFlatConfig {
+      if (!cachedRelaxed) {
+        cachedRelaxed = buildFlatConfig(
+          'ai-guardrails/relaxed',
+          RELAXED_RULES,
+          pluginRef,
+          getParser()
+        );
+      }
+      return cachedRelaxed;
+    },
+    get recommended(): GuardrailsFlatConfig {
       if (!cachedRecommended) {
-        cachedRecommended = buildRecommendedFlatConfig(pluginRef);
+        cachedRecommended = buildFlatConfig(
+          'ai-guardrails/recommended',
+          RECOMMENDED_RULES,
+          pluginRef,
+          getParser()
+        );
       }
       return cachedRecommended;
+    },
+    get strict(): GuardrailsFlatConfig {
+      if (!cachedStrict) {
+        cachedStrict = buildFlatConfig(
+          'ai-guardrails/strict',
+          STRICT_RULES,
+          pluginRef,
+          getParser()
+        );
+      }
+      return cachedStrict;
     }
   };
 };

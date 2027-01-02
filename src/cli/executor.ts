@@ -1,0 +1,100 @@
+import { generateAiRules } from './ai-rules';
+import { c } from './colors';
+import type { CliOptions } from './options';
+import type { FileAction, InitPlan } from './planner';
+import { printManualHints } from './reporter';
+import {
+  type PackageJson,
+  backupFile,
+  ensureDeps,
+  removeFileIfExists,
+  writeJson,
+  writeText
+} from './utils';
+
+const applyFileActions = (cwd: string, actions: FileAction[]): void => {
+  for (const item of actions) {
+    if (item.action === 'skip') {
+      console.log(c.yellow(`⏭️  Skipped existing ${item.path}`));
+      continue;
+    }
+    if (item.action === 'overwrite') {
+      const backupPath = backupFile(cwd, item.path);
+      if (backupPath) {
+        console.log(c.cyan(`💾 Backed up ${item.path} -> ${backupPath}`));
+      }
+    }
+    writeText(cwd, item.path, item.content);
+    const verb = item.action === 'create' ? 'Created' : 'Updated';
+    console.log(c.green(`${verb} ${item.path}... Done!`));
+  }
+};
+
+const applyLegacyRemovals = (cwd: string, plan: InitPlan): void => {
+  for (const item of plan.legacyRemovals) {
+    if (item.action === 'skip') {
+      console.log(c.yellow(`⏭️  Preserved legacy config ${item.path}`));
+      continue;
+    }
+    const backupPath = backupFile(cwd, item.path);
+    if (backupPath) {
+      console.log(c.cyan(`💾 Backed up ${item.path} -> ${backupPath}`));
+    }
+    removeFileIfExists(cwd, item.path);
+    console.log(c.green(`Removed legacy config ${item.path}`));
+  }
+};
+
+const applyScriptActions = (cwd: string, pkg: PackageJson, plan: InitPlan): void => {
+  const toApply = plan.scripts.filter((s) => s.action !== 'skip');
+  const skipped = plan.scripts.filter((s) => s.action === 'skip');
+
+  for (const item of skipped) {
+    console.log(c.yellow(`⏭️  Skipped existing script "${item.key}"`));
+  }
+
+  if (toApply.length === 0) return;
+
+  const hasOverwrite = toApply.some((s) => s.action === 'overwrite');
+  if (hasOverwrite) {
+    const backupPath = backupFile(cwd, 'package.json');
+    if (backupPath) {
+      console.log(c.cyan(`💾 Backed up package.json -> ${backupPath}`));
+    }
+  }
+
+  const nextScripts: Record<string, string> = { ...(pkg.scripts ?? {}) };
+  for (const item of toApply) {
+    nextScripts[item.key] = item.value;
+  }
+  pkg.scripts = nextScripts;
+  writeJson(cwd, 'package.json', pkg);
+  console.log(c.green('Patching package.json... Done!'));
+};
+
+export const executeInitPlan = (
+  cwd: string,
+  pkg: PackageJson,
+  plan: InitPlan,
+  options: CliOptions
+): void => {
+  console.log(c.cyan(`🛠️  ${plan.frameworkLabel} configuration detected. Applying setup...`));
+
+  applyFileActions(cwd, plan.files);
+  applyLegacyRemovals(cwd, plan);
+  applyScriptActions(cwd, pkg, plan);
+
+  if (!options.skipAiRules) {
+    generateAiRules(cwd, { force: options.force });
+  } else {
+    console.log(c.cyan('⏭️  Skipping AI assistant rules (--skip-ai-rules)'));
+  }
+
+  if (!options.skipInstall) {
+    ensureDeps(cwd, pkg, plan.packageManager, plan.additionalDevDeps);
+  } else {
+    console.log(c.cyan('⏭️  Skipping dependency installation (--skip-install)'));
+  }
+
+  printManualHints(plan);
+};

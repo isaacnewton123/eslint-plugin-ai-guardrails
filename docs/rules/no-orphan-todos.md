@@ -1,6 +1,6 @@
 # ai-guardrails/no-orphan-todos
 
-> **Type**: `problem` · **Default**: `error` · **Fixable**: No
+> **Type**: `problem` · **Default**: `error` · **Fixable**: No · **Suggestions**: Yes
 
 Requires `TODO`, `FIXME`, and `HACK` comments to include a tracking reference (URL or issue number) and/or a deadline.
 
@@ -12,23 +12,40 @@ This rule enforces that every TODO-style comment is actionable: linked to an iss
 
 ## What It Checks
 
-Scans **all comments** (line and block) for the keywords `TODO`, `FIXME`, or `HACK` (case-insensitive) and enforces:
+Scans **all comments** (line and block) for the configured keywords (default: `TODO`, `FIXME`, `HACK`, case-insensitive) and enforces:
 
-- **Reference** (when `requireReference: true`): a URL (`https://...`) or issue number (`#123`)
+- **Reference** (when `requireReference: true`): a URL (`https://...`), issue number (`#123`), Jira/Linear ticket key (`PROJ-123`, `ENG-42`), or a custom `referencePatterns` match
 - **Date** (when `requireDate: true`): a valid date in `YYYY-MM-DD` format
+- **Expiration** (when `checkExpired: true`): flags any valid `YYYY-MM-DD` deadline strictly before today's UTC date with an `expiredTodo` error (today's date is treated as valid)
+
+## Editor Suggestions
+
+For `orphanTodo` violations, this rule provides context-aware ESLint editor suggestions to insert deterministic placeholders (` (#ISSUE)`, `(YYYY-MM-DD)`, or `(YYYY-MM-DD) (#ISSUE)`) right after the TODO keyword in both line and block comments. `eslint --fix` never modifies files automatically.
 
 ## Options
 
-| Option             | Type      | Default        | Description                             |
-| ------------------ | --------- | -------------- | --------------------------------------- |
-| `requireReference` | `boolean` | `true`         | Require a URL or `#123` issue reference |
-| `requireDate`      | `boolean` | `false`        | Require a `YYYY-MM-DD` date             |
-| `dateFormat`       | `string`  | `"YYYY-MM-DD"` | Expected date format                    |
+| Option              | Type       | Default                     | Description                                                                         |
+| ------------------- | ---------- | --------------------------- | ----------------------------------------------------------------------------------- |
+| `requireReference`  | `boolean`  | `true`                      | Require a URL, `#123` issue, Jira/Linear ticket key (`PROJ-123`), or custom pattern |
+| `requireDate`       | `boolean`  | `false`                     | Require a `YYYY-MM-DD` date                                                         |
+| `dateFormat`        | `string`   | `"YYYY-MM-DD"`              | Expected date format                                                                |
+| `checkExpired`      | `boolean`  | `true`                      | Report TODO comments whose `YYYY-MM-DD` deadline is before today (UTC)              |
+| `referencePatterns` | `string[]` | `[]`                        | Additional regex strings accepted as tracking references                            |
+| `terms`             | `string[]` | `["TODO", "FIXME", "HACK"]` | Case-insensitive keywords to enforce                                                |
 
 ```json
 {
   "rules": {
-    "ai-guardrails/no-orphan-todos": ["error", { "requireReference": true, "requireDate": false }]
+    "ai-guardrails/no-orphan-todos": [
+      "error",
+      {
+        "requireReference": true,
+        "requireDate": false,
+        "checkExpired": true,
+        "referencePatterns": ["\\bRFC[0-9]+\\b"],
+        "terms": ["TODO", "FIXME", "HACK"]
+      }
+    ]
   }
 }
 ```

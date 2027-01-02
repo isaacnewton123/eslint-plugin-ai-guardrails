@@ -13,6 +13,24 @@ const generateLines = (count: number, content: string = 'const x = 1;'): string 
   return Array(count).fill(content).join('\n');
 };
 
+const createFlatConfig = (ruleConfig: Linter.RuleEntry): Linter.FlatConfig =>
+  ({
+    files: ['**/*.ts'],
+    languageOptions: {
+      parser: tsParser
+    },
+    plugins: {
+      'ai-guardrails': {
+        rules: {
+          'no-ai-obvious-comments': rule
+        }
+      }
+    },
+    rules: {
+      'ai-guardrails/no-ai-obvious-comments': ruleConfig
+    }
+  }) as unknown as Linter.FlatConfig;
+
 ruleTester.run('no-ai-obvious-comments', rule as unknown as Rule.RuleModule, {
   valid: [
     {
@@ -106,6 +124,76 @@ ruleTester.run('no-ai-obvious-comments', rule as unknown as Rule.RuleModule, {
         const user = getBackoff();
         ${generateLines(20)}
       `
+    },
+    {
+      // Default ignoreUrls: true skips long URL comment lines
+      code: `
+        // See https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/blob/main/docs/rules/no-ai-obvious-comments.md
+        ${generateLines(20)}
+      `
+    },
+    {
+      // Custom maxLineLength allows wider comments
+      code: `
+        // This comment is 95 characters long and passes when maxLineLength is set to 100 chars.
+        ${generateLines(20)}
+      `,
+      options: [{ maxLineLength: 100 }]
+    },
+    {
+      // Custom ignorePattern skips matching long lines
+      code: `
+        // @doc-link: this very long comment line exceeds eighty characters but matches ignorePattern cleanly.
+        ${generateLines(20)}
+      `,
+      options: [{ ignorePattern: '@doc-link:' }]
+    },
+    {
+      // Custom density thresholds allow higher density in small files
+      code: `
+        // 1
+        // 2
+        // 3
+        const x = 1;
+        // 4
+        // 5
+        const y = 2;
+      `,
+      options: [{ maxSmallFileDensity: 80, smallFileLineThreshold: 20 }]
+    },
+    {
+      // Custom maxDocstringLines and maxInlineLines
+      code: `
+        function test() {
+          // 1
+          // 2
+          // 3
+          // 4
+          // 5
+          const a = 1;
+        }
+        ${generateLines(50)}
+      `,
+      options: [{ maxInlineLines: 5 }]
+    },
+    {
+      // Per-check toggles suppress only disabled checks
+      code: `
+        // const x = 10;
+        // Increment i
+        i++;
+        // This is a very long comment that exceeds the eighty character limit horizontally without a URL.
+        const a = 1;
+      `,
+      options: [
+        {
+          checkDensity: false,
+          checkLineLength: false,
+          checkVerticalLimits: false,
+          checkCommentedOutCode: false,
+          checkObviousComments: false
+        }
+      ]
     }
   ],
   invalid: [
@@ -156,7 +244,25 @@ ruleTester.run('no-ai-obvious-comments', rule as unknown as Rule.RuleModule, {
         // This is a very long comment that exceeds the eighty character limit horizontally causing an error to be reported.
         ${generateLines(20)}
       `,
-      errors: [{ messageId: 'horizontalLimit' }]
+      errors: [{ messageId: 'horizontalLimit', data: { max: '80' } }]
+    },
+    {
+      // ignoreUrls: false enforces width on comment lines containing URLs
+      code: `
+        // See https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/blob/main/docs/rules/no-ai-obvious-comments.md
+        ${generateLines(20)}
+      `,
+      options: [{ ignoreUrls: false }],
+      errors: [{ messageId: 'horizontalLimit', data: { max: '80' } }]
+    },
+    {
+      // Custom maxLineLength reports custom threshold
+      code: `
+        // This comment is over fifty characters long in total.
+        ${generateLines(20)}
+      `,
+      options: [{ maxLineLength: 50 }],
+      errors: [{ messageId: 'horizontalLimit', data: { max: '50' } }]
     },
     {
       // Invalid vertical docstring (> 10 lines)
@@ -175,7 +281,20 @@ ruleTester.run('no-ai-obvious-comments', rule as unknown as Rule.RuleModule, {
         function test() {}
         ${generateLines(60)}
       `,
-      errors: [{ messageId: 'verticalLimitDocstring' }]
+      errors: [{ messageId: 'verticalLimitDocstring', data: { lines: '11', max: '10' } }]
+    },
+    {
+      // Custom maxDocstringLines reports configured max
+      code: `
+        // 1
+        // 2
+        // 3
+        // 4
+        function test() {}
+        ${generateLines(30)}
+      `,
+      options: [{ maxDocstringLines: 3 }],
+      errors: [{ messageId: 'verticalLimitDocstring', data: { lines: '4', max: '3' } }]
     },
     {
       // Invalid vertical inline (> 3 lines)
@@ -189,25 +308,108 @@ ruleTester.run('no-ai-obvious-comments', rule as unknown as Rule.RuleModule, {
         }
         ${generateLines(50)}
       `,
-      errors: [{ messageId: 'verticalLimitInline' }]
+      errors: [{ messageId: 'verticalLimitInline', data: { lines: '4', max: '3' } }]
     },
     {
-      // Commented out code
+      // Commented out code (standalone line) with removal suggestion
       code: `
         // const x = 10;
         doSomethingCompletelyUnrelated();
         ${generateLines(20)}
       `,
-      errors: [{ messageId: 'commentedOutCode' }]
+      errors: [
+        {
+          messageId: 'commentedOutCode',
+          suggestions: [
+            {
+              messageId: 'removeCommentedOutCode',
+              output: `
+        doSomethingCompletelyUnrelated();
+        ${generateLines(20)}
+      `
+            }
+          ]
+        }
+      ]
     },
     {
-      // Obvious comment (repeating code)
+      // Commented out code (trailing inline) strips only comment and preceding spaces
+      code: `const x = 1; // const y = 2;\n${generateLines(20)}`,
+      errors: [
+        {
+          messageId: 'commentedOutCode',
+          suggestions: [
+            {
+              messageId: 'removeCommentedOutCode',
+              output: `const x = 1;\n${generateLines(20)}`
+            }
+          ]
+        }
+      ]
+    },
+    {
+      // Commented out code (block comment inline)
+      code: `const x = /* const y = 2; */ 1;\n${generateLines(20)}`,
+      errors: [
+        {
+          messageId: 'commentedOutCode',
+          suggestions: [
+            {
+              messageId: 'removeCommentedOutCode',
+              output: `const x = 1;\n${generateLines(20)}`
+            }
+          ]
+        }
+      ]
+    },
+    {
+      // Obvious comment (repeating code) with removal suggestion
       code: `
         // Increment i
         i++;
         ${generateLines(20)}
       `,
-      errors: [{ messageId: 'obviousComment', line: 2, endLine: 2 }]
+      errors: [
+        {
+          messageId: 'obviousComment',
+          line: 2,
+          endLine: 2,
+          suggestions: [
+            {
+              messageId: 'removeObviousComment',
+              output: `
+        i++;
+        ${generateLines(20)}
+      `
+            }
+          ]
+        }
+      ]
+    },
+    {
+      // Obvious comment (multi-line block) removes full block cleanly
+      code: `
+        // Increment
+        // counter
+        total += 1;
+        ${generateLines(20)}
+      `,
+      errors: [
+        {
+          messageId: 'obviousComment',
+          line: 2,
+          endLine: 3,
+          suggestions: [
+            {
+              messageId: 'removeObviousComment',
+              output: `
+        total += 1;
+        ${generateLines(20)}
+      `
+            }
+          ]
+        }
+      ]
     },
     {
       // Obvious comment via += 1 increment pattern
@@ -216,7 +418,22 @@ ruleTester.run('no-ai-obvious-comments', rule as unknown as Rule.RuleModule, {
         total += 1;
         ${generateLines(20)}
       `,
-      errors: [{ messageId: 'obviousComment', line: 2, endLine: 2 }]
+      errors: [
+        {
+          messageId: 'obviousComment',
+          line: 2,
+          endLine: 2,
+          suggestions: [
+            {
+              messageId: 'removeObviousComment',
+              output: `
+        total += 1;
+        ${generateLines(20)}
+      `
+            }
+          ]
+        }
+      ]
     },
     {
       // Comment exceeding 6 words WITH trigger word and overlapping token is flagged
@@ -225,7 +442,45 @@ ruleTester.run('no-ai-obvious-comments', rule as unknown as Rule.RuleModule, {
         const user = 'guest';
         ${generateLines(20)}
       `,
-      errors: [{ messageId: 'obviousComment', line: 2, endLine: 2 }]
+      errors: [
+        {
+          messageId: 'obviousComment',
+          line: 2,
+          endLine: 2,
+          suggestions: [
+            {
+              messageId: 'removeObviousComment',
+              output: `
+        const user = 'guest';
+        ${generateLines(20)}
+      `
+            }
+          ]
+        }
+      ]
+    },
+    {
+      // Disabling checkLineLength still runs checkCommentedOutCode
+      code: `
+        // const oldValue = 1234567890123456789012345678901234567890123456789012345678901234567890;
+        doSomethingCompletelyUnrelated();
+        ${generateLines(20)}
+      `,
+      options: [{ checkLineLength: false }],
+      errors: [
+        {
+          messageId: 'commentedOutCode',
+          suggestions: [
+            {
+              messageId: 'removeCommentedOutCode',
+              output: `
+        doSomethingCompletelyUnrelated();
+        ${generateLines(20)}
+      `
+            }
+          ]
+        }
+      ]
     },
     {
       // Inline comment inside a function followed by another top-level function is NOT a docstring
@@ -264,25 +519,52 @@ ruleTester.run('no-ai-obvious-comments', rule as unknown as Rule.RuleModule, {
   ]
 });
 
+describe('no-ai-obvious-comments validation and non-destructive fix behavior', () => {
+  it('rejects unknown option keys and out-of-range numeric values via JSON Schema', () => {
+    const linter = new Linter({ configType: 'flat' });
+
+    expect(() =>
+      linter.verify('// ok\nconst x = 1;', [createFlatConfig(['warn', { unknownKey: true }])], {
+        filename: 'sample.ts'
+      })
+    ).toThrow(/unknownKey|additional properties/i);
+
+    expect(() =>
+      linter.verify('// ok\nconst x = 1;', [createFlatConfig(['warn', { maxDensity: 150 }])], {
+        filename: 'sample.ts'
+      })
+    ).toThrow(/maxDensity|100/i);
+  });
+
+  it('throws a clear error when ignorePattern is an invalid regular expression', () => {
+    const linter = new Linter({ configType: 'flat' });
+
+    expect(() =>
+      linter.verify(
+        '// ok\nconst x = 1;',
+        [createFlatConfig(['warn', { ignorePattern: '[unclosed' }])],
+        { filename: 'sample.ts' }
+      )
+    ).toThrow(/Invalid ignorePattern/i);
+  });
+
+  it('does not auto-modify files during eslint --fix (verifyAndFix)', () => {
+    const linter = new Linter({ configType: 'flat' });
+    const code = `// const dead = 1;\n// Increment i\ni++;\n${generateLines(20)}`;
+    const result = linter.verifyAndFix(code, [createFlatConfig('warn')], {
+      filename: 'sample.ts'
+    });
+
+    expect(result.fixed).toBe(false);
+    expect(result.output).toBe(code);
+    expect(result.messages.some((m) => m.suggestions && m.suggestions.length > 0)).toBe(true);
+  });
+});
+
 describe('no-ai-obvious-comments performance regression', () => {
   it('completes in linear time on adversarial nested comments followed by a large statement', () => {
     const linter = new Linter({ configType: 'flat' });
-    const config = {
-      files: ['**/*.ts'],
-      languageOptions: {
-        parser: tsParser
-      },
-      plugins: {
-        'ai-guardrails': {
-          rules: {
-            'no-ai-obvious-comments': rule
-          }
-        }
-      },
-      rules: {
-        'ai-guardrails/no-ai-obvious-comments': 'warn'
-      }
-    } as unknown as Linter.FlatConfig;
+    const config = createFlatConfig('warn');
 
     const k = 2000;
     const m = 10000;

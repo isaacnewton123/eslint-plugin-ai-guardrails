@@ -1,4 +1,5 @@
-import { TPLS } from '../src/cli/templates';
+import { getFrameworkScripts, TPLS } from '../src/cli/templates';
+import type { PackageManager } from '../src/cli/utils';
 
 const EXPECTED_VITE_TSCONFIG_APP_JSON = `{
   "compilerOptions": {
@@ -95,6 +96,50 @@ describe('CLI templates', () => {
     ]);
     expect(Object.keys(TPLS.nextjs)).toEqual(['eslintConfigMjs', 'packageScripts']);
     expect(Object.keys(TPLS.elysia)).toEqual(['eslintConfigMjs', 'packageScripts']);
-    expect(Object.keys(TPLS.generic)).toEqual(['eslintConfigAppend']);
+    expect(Object.keys(TPLS.generic)).toEqual(['eslintConfigSnippet']);
+  });
+
+  it('enforces --max-warnings 0 in Vite lintCommand and all framework lint scripts', () => {
+    expect(TPLS.vite.viteConfigTs).toContain(
+      `lintCommand: 'eslint "./src/**/*.{ts,tsx}" --max-warnings 0'`
+    );
+    expect(TPLS.generic.eslintConfigSnippet).toContain('aiGuardrails.flatConfigs.recommended');
+
+    const managers: PackageManager[] = ['npm', 'pnpm', 'yarn', 'bun'];
+    const frameworks = ['vite', 'nextjs', 'elysia', 'generic'] as const;
+
+    for (const pm of managers) {
+      for (const fw of frameworks) {
+        const scripts = getFrameworkScripts(fw, pm);
+        expect(scripts.lint).toBe('eslint . --max-warnings 0');
+        expect(scripts.typecheck).toBe('tsc --noEmit');
+
+        if (pm !== 'bun') {
+          const joined = Object.values(scripts).join('\n');
+          expect(joined).not.toContain('bun run');
+          expect(joined).not.toContain('bunx');
+        }
+      }
+    }
+  });
+
+  it('generates package-manager-specific build and lint:watch scripts', () => {
+    expect(getFrameworkScripts('vite', 'npm').build).toBe(
+      'npm run typecheck && npm run lint && vite build'
+    );
+    expect(getFrameworkScripts('vite', 'pnpm').build).toBe(
+      'pnpm run typecheck && pnpm run lint && vite build'
+    );
+    expect(getFrameworkScripts('vite', 'yarn').build).toBe(
+      'yarn typecheck && yarn lint && vite build'
+    );
+    expect(getFrameworkScripts('vite', 'bun').build).toBe(
+      'bun run typecheck && bun run lint && vite build'
+    );
+
+    expect(getFrameworkScripts('nextjs', 'npm')['lint:watch']).toContain('npx nodemon');
+    expect(getFrameworkScripts('nextjs', 'pnpm')['lint:watch']).toContain('pnpm dlx nodemon');
+    expect(getFrameworkScripts('nextjs', 'yarn')['lint:watch']).toContain('yarn dlx nodemon');
+    expect(getFrameworkScripts('nextjs', 'bun')['lint:watch']).toContain('bunx nodemon');
   });
 });
