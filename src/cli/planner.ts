@@ -5,22 +5,19 @@ import {
   type AiToolsSource,
   planAiRuleActions
 } from './ai-rules';
+import { detectConfiguredPreset } from './eslint-config-merge';
 import type { CliOptions } from './options';
-import {
-  type Framework,
-  getFrameworkEslintConfig,
-  getFrameworkScripts,
-  getGenericEslintSnippet,
-  TPLS
-} from './templates';
+import { computeAdditionalDevDeps, planEslintConfig } from './planner-eslint';
+import { type EslintFlatConfigFile, type ProjectProfile, detectProjectProfile } from './profile';
+import { type ConfigSyntax, type Framework, getFrameworkScripts, TPLS } from './templates';
 import {
   type PackageJson,
   type PackageManager,
   detectPackageManager,
-  detectProject,
   fileExists,
   formatInstallCommand,
-  getMissingDeps
+  getMissingDeps,
+  readText
 } from './utils';
 
 /** Legacy ESLint v8 configuration filenames checked during migration. */
@@ -33,7 +30,7 @@ export const LEGACY_ESLINT_FILES = [
   '.eslintrc.yml'
 ];
 
-/** Planned create, overwrite, or skip operation for a workspace file. */
+/** Planned create, merge, overwrite, or skip operation for a workspace file. */
 export type FileAction = {
   path: string;
   action: 'create' | 'merge' | 'overwrite' | 'skip';
@@ -64,7 +61,10 @@ export type InitPlan = {
   frameworkLabel: string;
   packageManager: PackageManager;
   preset: PresetName;
+  configFile: EslintFlatConfigFile;
+  configFormat: ConfigSyntax;
   files: FileAction[];
+  supersededConfigRemovals: RemoveAction[];
   legacyRemovals: RemoveAction[];
   scripts: ScriptAction[];
   aiRules: AiRuleFileAction[];
@@ -75,6 +75,16 @@ export type InitPlan = {
   installCommand: string | null;
 };
 
+/** Complete dry-run/execution plan for the day-2 `sync` command. */
+export type SyncPlan = {
+  preset: PresetName;
+  aiRules: AiRuleFileAction[];
+  selectedAiTools: AiToolId[];
+  aiToolsSource: AiToolsSource;
+  eslintConfigPath: EslintFlatConfigFile | null;
+  eslintConfigPreset: PresetName | null;
+};
+
 const FRAMEWORK_LABELS: Record<Framework, string> = {
   vite: 'Vite',
   nextjs: 'Next.js',
@@ -82,24 +92,11 @@ const FRAMEWORK_LABELS: Record<Framework, string> = {
   generic: 'Generic'
 };
 
-const EXTRA_DEPS_BY_FRAMEWORK: Record<Framework, string[]> = {
-  vite: [
-    '@eslint/js',
-    'vite-plugin-checker',
-    'globals',
-    'eslint-plugin-react-hooks',
-    'eslint-plugin-react-refresh'
-  ],
-  nextjs: ['@eslint/js', 'globals', 'eslint-plugin-react-hooks'],
-  elysia: [],
-  generic: []
-};
-
-const resolveFramework = (cwd: string, pkg: PackageJson): Framework => {
-  const detected = detectProject(cwd, pkg);
-  if (detected.isVite) return 'vite';
-  if (detected.isNext) return 'nextjs';
-  if (detected.isElysia) return 'elysia';
+const resolveFramework = (profile: ProjectProfile, override?: Framework): Framework => {
+  if (override) return override;
+  if (profile.isNext) return 'nextjs';
+  if (profile.isVite) return 'vite';
+  if (profile.isElysia) return 'elysia';
   return 'generic';
 };
 
@@ -111,30 +108,11 @@ const planFile = (
   manualHint?: string
 ): FileAction => {
   const exists = fileExists(cwd, targetPath);
-  if (!exists) {
-    return { path: targetPath, action: 'create', content };
-  }
+  if (!exists) return { path: targetPath, action: 'create', content };
   if (force) {
-    return {
-      path: targetPath,
-      action: 'overwrite',
-      content,
-      backupPath: `${targetPath}.bak`
-    };
+    return { path: targetPath, action: 'overwrite', content, backupPath: `${targetPath}.bak` };
   }
   return { path: targetPath, action: 'skip', content, manualHint };
-};
-
-const planEslintConfig = (
-  cwd: string,
-  preferred: 'eslint.config.js' | 'eslint.config.mjs',
-  content: string,
-  force: boolean,
-  preset: PresetName
-): FileAction => {
-  const alternate = preferred === 'eslint.config.js' ? 'eslint.config.mjs' : 'eslint.config.js';
-  const target = !fileExists(cwd, preferred) && fileExists(cwd, alternate) ? alternate : preferred;
-  return planFile(cwd, target, content, force, getGenericEslintSnippet(preset));
 };
 
 const VITE_CHECKER_HINT = `// Add vite-plugin-checker in vite.config.ts:
@@ -143,43 +121,36 @@ checker({
   eslint: { lintCommand: 'eslint "./src/**/*.{ts,tsx}" --max-warnings 0', useFlatConfig: true },
 })`;
 
-const planFrameworkFiles = (
-  cwd: string,
-  framework: Framework,
-  force: boolean,
-  preset: PresetName
-): FileAction[] => {
-  const eslintContent = getFrameworkEslintConfig(framework, preset);
+const shouldScaffoldViteProject = (profile: ProjectProfile, force: boolean): boolean => {
+  if (!profile.hasReact) return false;
+  if (force) return true;
+  return profile.existingViteConfig === null && !profile.hasTsConfig;
+};
 
-  if (framework === 'vite') {
-    return [
-      planFile(cwd, 'vite.config.ts', TPLS.vite.viteConfigTs, force, VITE_CHECKER_HINT),
-      planEslintConfig(cwd, 'eslint.config.js', eslintContent, force, preset),
-      planFile(
-        cwd,
-        'tsconfig.app.json',
-        `${JSON.stringify(TPLS.vite.tsconfigAppJson, null, 2)}\n`,
-        force
-      ),
-      planFile(
-        cwd,
-        'tsconfig.node.json',
-        `${JSON.stringify(TPLS.vite.tsconfigNodeJson, null, 2)}\n`,
-        force
-      ),
-      planFile(cwd, 'tsconfig.json', TPLS.vite.tsconfigJson, force)
-    ];
-  }
-  if (framework === 'nextjs') {
-    return [planEslintConfig(cwd, 'eslint.config.mjs', eslintContent, force, preset)];
-  }
-  if (framework === 'elysia') {
-    return [planEslintConfig(cwd, 'eslint.config.mjs', eslintContent, force, preset)];
-  }
-  const genericTarget = fileExists(cwd, 'eslint.config.js')
-    ? 'eslint.config.js'
-    : 'eslint.config.mjs';
-  return [planFile(cwd, genericTarget, eslintContent, force, getGenericEslintSnippet(preset))];
+const buildPlannedFiles = (
+  cwd: string,
+  eslintAction: FileAction,
+  scaffoldVite: boolean,
+  force: boolean
+): FileAction[] => {
+  if (!scaffoldVite) return [eslintAction];
+  return [
+    planFile(cwd, 'vite.config.ts', TPLS.vite.viteConfigTs, force, VITE_CHECKER_HINT),
+    eslintAction,
+    planFile(
+      cwd,
+      'tsconfig.app.json',
+      `${JSON.stringify(TPLS.vite.tsconfigAppJson, null, 2)}\n`,
+      force
+    ),
+    planFile(
+      cwd,
+      'tsconfig.node.json',
+      `${JSON.stringify(TPLS.vite.tsconfigNodeJson, null, 2)}\n`,
+      force
+    ),
+    planFile(cwd, 'tsconfig.json', TPLS.vite.tsconfigJson, force)
+  ];
 };
 
 const planLegacyRemovals = (cwd: string, force: boolean): RemoveAction[] => {
@@ -205,12 +176,8 @@ const planScripts = (
   const existing = pkg.scripts ?? {};
   return Object.entries(desired).map(([key, value]) => {
     const current = existing[key];
-    if (current === undefined) {
-      return { key, value, action: 'add' };
-    }
-    if (force) {
-      return { key, value, action: 'overwrite', existingValue: current };
-    }
+    if (current === undefined) return { key, value, action: 'add' };
+    if (force) return { key, value, action: 'overwrite', existingValue: current };
     return { key, value, action: 'skip', existingValue: current };
   });
 };
@@ -234,11 +201,34 @@ const planAiRules = (
 };
 
 /** Computes the full non-destructive or forced initialization plan. */
-export const buildInitPlan = (cwd: string, pkg: PackageJson, options: CliOptions): InitPlan => {
-  const framework = resolveFramework(cwd, pkg);
+export const buildInitPlan = (
+  cwd: string,
+  pkg: PackageJson,
+  options: CliOptions,
+  runtime: { nodeVersion?: string } = {}
+): InitPlan => {
+  const profile = detectProjectProfile(cwd, pkg);
+  const framework = resolveFramework(profile, options.framework);
   const packageManager = detectPackageManager(cwd);
   const preset = options.preset ?? 'recommended';
-  const additionalDevDeps = EXTRA_DEPS_BY_FRAMEWORK[framework];
+  const scaffoldVite = framework === 'vite' && shouldScaffoldViteProject(profile, options.force);
+  const hasSplitTsConfig =
+    scaffoldVite ||
+    (framework === 'vite' &&
+      fileExists(cwd, 'tsconfig.app.json') &&
+      fileExists(cwd, 'tsconfig.node.json'));
+
+  const eslintPlan = planEslintConfig(cwd, framework, profile, {
+    force: options.force,
+    preset,
+    configFormat: options.configFormat,
+    hasSplitTsConfig
+  });
+  const additionalDevDeps = computeAdditionalDevDeps(framework, profile, {
+    scaffoldVite,
+    configFile: eslintPlan.targetFile,
+    nodeVersion: runtime.nodeVersion
+  });
   const missingDeps = options.skipInstall ? [] : getMissingDeps(pkg, additionalDevDeps);
   const aiRulePlan = planAiRules(cwd, { ...options, preset });
 
@@ -247,7 +237,10 @@ export const buildInitPlan = (cwd: string, pkg: PackageJson, options: CliOptions
     frameworkLabel: FRAMEWORK_LABELS[framework],
     packageManager,
     preset,
-    files: planFrameworkFiles(cwd, framework, options.force, preset),
+    configFile: eslintPlan.targetFile,
+    configFormat: eslintPlan.syntax,
+    files: buildPlannedFiles(cwd, eslintPlan.action, scaffoldVite, options.force),
+    supersededConfigRemovals: eslintPlan.supersededRemovals,
     legacyRemovals: planLegacyRemovals(cwd, options.force),
     scripts: planScripts(pkg, framework, packageManager, options.force),
     aiRules: aiRulePlan.actions,
@@ -256,5 +249,29 @@ export const buildInitPlan = (cwd: string, pkg: PackageJson, options: CliOptions
     additionalDevDeps,
     missingDeps,
     installCommand: formatInstallCommand(packageManager, missingDeps)
+  };
+};
+
+/** Computes the day-2 plan for syncing AI rule files to a preset. */
+export const buildSyncPlan = (cwd: string, pkg: PackageJson, options: CliOptions): SyncPlan => {
+  const preset = options.preset ?? 'recommended';
+  const aiRulePlan = planAiRuleActions(cwd, {
+    force: options.force,
+    tools: options.aiTools,
+    preset
+  });
+  const profile = detectProjectProfile(cwd, pkg);
+  const eslintConfigPath = profile.existingEslintConfig;
+  const eslintConfigPreset = eslintConfigPath
+    ? detectConfiguredPreset(readText(cwd, eslintConfigPath))
+    : null;
+
+  return {
+    preset,
+    aiRules: aiRulePlan.actions,
+    selectedAiTools: aiRulePlan.tools,
+    aiToolsSource: aiRulePlan.source,
+    eslintConfigPath,
+    eslintConfigPreset
   };
 };

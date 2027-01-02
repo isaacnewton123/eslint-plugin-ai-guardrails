@@ -4,17 +4,18 @@ This directory stores Architecture Decision Records (ADRs) for `eslint-plugin-ai
 
 ## Index
 
-| ADR                                                      | Title                                                                                      | Status   |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------- |
-| [0000](0000-template.md)                                 | ADR Template                                                                               | Template |
-| [0001](0001-typescript-only-file-globs.md)               | TypeScript-only file globs in config presets                                               | Accepted |
-| [0002](0002-dual-eslint-v8-and-v9-support.md)            | Dual ESLint v8 (legacy) and v9 (flat config) support                                       | Accepted |
-| [0003](0003-lazy-typescript-parser-resolution.md)        | Lazy `@typescript-eslint/parser` resolution                                                | Accepted |
-| [0004](0004-dual-cjs-and-esm-wrapper-build.md)           | Dual CommonJS and ESM wrapper build output                                                 | Accepted |
-| [0005](0005-zero-runtime-dependencies.md)                | Zero runtime dependencies for the ESLint plugin                                            | Accepted |
-| [0006](0006-symlink-rejecting-filesystem-confinement.md) | Symlink-rejecting filesystem confinement in CLI path handling                              | Accepted |
-| [0007](0007-non-destructive-cli-init-safe-mode.md)       | Non-destructive CLI `init` safe mode with previews, `.bak` backups, and explicit `--force` | Accepted |
-| [0008](0008-configurable-comment-and-todo-heuristics.md) | Configurable heuristic design for `no-ai-obvious-comments` and `no-orphan-todos`           | Accepted |
+| ADR                                                      | Title                                                                                      | Status                           |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------- |
+| [0000](0000-template.md)                                 | ADR Template                                                                               | Template                         |
+| [0001](0001-typescript-only-file-globs.md)               | TypeScript-only file globs in config presets                                               | Accepted                         |
+| [0002](0002-dual-eslint-v8-and-v9-support.md)            | Dual ESLint v8 (legacy) and v9 (flat config) support                                       | Accepted                         |
+| [0003](0003-lazy-typescript-parser-resolution.md)        | Lazy `@typescript-eslint/parser` resolution                                                | Accepted                         |
+| [0004](0004-dual-cjs-and-esm-wrapper-build.md)           | Dual CommonJS and ESM wrapper build output                                                 | Accepted                         |
+| [0005](0005-zero-runtime-dependencies.md)                | Zero runtime dependencies for the ESLint plugin                                            | Partially superseded by ADR-0009 |
+| [0006](0006-symlink-rejecting-filesystem-confinement.md) | Symlink-rejecting filesystem confinement in CLI path handling                              | Accepted                         |
+| [0007](0007-non-destructive-cli-init-safe-mode.md)       | Non-destructive CLI `init` safe mode with previews, `.bak` backups, and explicit `--force` | Partially superseded by ADR-0009 |
+| [0008](0008-configurable-comment-and-todo-heuristics.md) | Configurable heuristic design for `no-ai-obvious-comments` and `no-orphan-todos`           | Accepted                         |
+| [0009](0009-cli-v2-ast-config-merge-and-sync.md)         | CLI v2 AST-based ESLint flat config merging, multi-format scaffolding, and `sync`          | Accepted                         |
 
 ## Lifecycle
 

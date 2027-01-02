@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Partially superseded by [ADR-0009](0009-cli-v2-ast-config-merge-and-sync.md) (non-destructive previews, `.bak` backups, and `--force` remain in place; safe mode now performs AST-based merging on supported `eslint.config.*` files with honest fallback)
 
 ## Date
 

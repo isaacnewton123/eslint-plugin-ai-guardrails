@@ -474,10 +474,8 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
     expect(res.status).toBe(0);
     expect(res.stdout).toContain('Detected framework: Vite');
     expect(res.stdout).toContain('Mode: dry-run');
-    expect(res.stdout).toContain('skip vite.config.ts');
-    expect(res.stdout).toContain('create eslint.config.js');
+    expect(res.stdout).toContain('create eslint.config.mjs');
     expect(res.stdout).toContain('preserve .eslintrc.json');
-    expect(res.stdout).toContain('skip "dev"');
     expect(res.stdout).toContain('add "lint": "eslint . --max-warnings 0"');
     expect(res.stdout).toContain('npm install --save-dev');
     expect(res.stdout).toContain('Dry run complete');
@@ -486,7 +484,7 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
     expect(fs.readFileSync(path.join(rootDir, 'vite.config.ts'), 'utf8')).toBe(
       'export default {};\n'
     );
-    expect(fs.existsSync(path.join(rootDir, 'eslint.config.js'))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, 'eslint.config.mjs'))).toBe(false);
     expect(fs.existsSync(path.join(rootDir, '.windsurf'))).toBe(false);
   });
 
@@ -519,13 +517,15 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
     expect(res.stdout).toContain('Detected package manager: pnpm');
     expect(res.stdout).toContain('Manual integration next steps');
     expect(res.stdout).toContain('Skipped existing script "lint"');
-    expect(res.stdout).toContain('Skipped existing script "build"');
 
     expect(fs.readFileSync(path.join(rootDir, 'vite.config.ts'), 'utf8')).toBe('// custom vite\n');
     expect(fs.readFileSync(path.join(rootDir, 'tsconfig.json'), 'utf8')).toBe('{"custom":true}\n');
     expect(fs.readFileSync(path.join(rootDir, '.eslintrc.json'), 'utf8')).toBe('{"root":true}\n');
-    expect(fs.readFileSync(path.join(rootDir, 'eslint.config.js'), 'utf8')).toBe(
+    expect(fs.readFileSync(path.join(rootDir, 'eslint.config.js.bak'), 'utf8')).toBe(
       'export default [];\n'
+    );
+    expect(fs.readFileSync(path.join(rootDir, 'eslint.config.js'), 'utf8')).toContain(
+      'aiGuardrails.flatConfigs.recommended'
     );
     expect(fs.existsSync(path.join(rootDir, '.windsurf'))).toBe(false);
 
@@ -537,7 +537,7 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
     expect(JSON.stringify(updatedPkg.scripts)).not.toContain('bunx');
   });
 
-  it('preserves existing generic eslint.config.mjs without duplicate export default', () => {
+  it('AST-merges existing generic eslint.config.mjs with backup and without duplicate export default', () => {
     const existingConfig =
       'import js from "@eslint/js";\n\nexport default [js.configs.recommended];\n';
     fs.writeFileSync(
@@ -551,10 +551,14 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
       ignoreStdin: true
     });
     expect(res.status).toBe(0);
-    expect(res.stdout).toContain('aiGuardrails.flatConfigs.recommended');
+    expect(res.stdout).toContain('merge eslint.config.mjs');
 
+    expect(fs.readFileSync(path.join(rootDir, 'eslint.config.mjs.bak'), 'utf8')).toBe(
+      existingConfig
+    );
     const afterConfig = fs.readFileSync(path.join(rootDir, 'eslint.config.mjs'), 'utf8');
-    expect(afterConfig).toBe(existingConfig);
+    expect(afterConfig).toContain('aiGuardrails.flatConfigs.recommended');
+    expect(afterConfig).toContain('js.configs.recommended');
     expect(afterConfig.match(/export default/g)?.length).toBe(1);
 
     const updatedPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
@@ -631,9 +635,11 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
     expect(fs.existsSync(path.join(rootDir, 'package.json.bak'))).toBe(true);
 
     const updatedPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-    expect(updatedPkg.scripts.lint).toBe('eslint . --max-warnings 0');
-    expect(updatedPkg.scripts.build).toBe('yarn lint && yarn typecheck && next build');
-    expect(updatedPkg.scripts['lint:watch']).toContain('yarn dlx nodemon');
+    expect(updatedPkg.scripts).toEqual({
+      lint: 'eslint . --max-warnings 0',
+      typecheck: 'tsc --noEmit'
+    });
+    expect(JSON.stringify(updatedPkg.scripts)).not.toContain('nodemon');
     expect(JSON.stringify(updatedPkg.scripts)).not.toContain('bun run');
     expect(JSON.stringify(updatedPkg.scripts)).not.toContain('bunx');
   });

@@ -1,15 +1,34 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { c } from './colors';
 import type { JsonValue } from './json';
-import { type PackageManager, detectPackageManager } from './package-manager';
+import {
+  type InstallResult,
+  type PackageManager,
+  type PackageManagerProbeResult,
+  detectPackageManager,
+  ensureDeps,
+  formatInstallCommand,
+  getInstallArgs,
+  getMissingDeps,
+  probePackageManager
+} from './package-manager';
 
-/** Re-exported package manager type and ancestor-aware detector. */
-export { type PackageManager, detectPackageManager };
+/** Re-exported package manager detection, probe, and install helpers. */
+export {
+  type InstallResult,
+  type PackageManager,
+  type PackageManagerProbeResult,
+  detectPackageManager,
+  ensureDeps,
+  formatInstallCommand,
+  getInstallArgs,
+  getMissingDeps,
+  probePackageManager
+};
 
 /** Minimal shape of a project package.json manifest read by the CLI. */
 export type PackageJson = {
+  type?: string;
   packageManager?: string;
   scripts?: Record<string, string>;
   devDependencies?: Record<string, string>;
@@ -172,18 +191,6 @@ export const readText = (cwd: string, targetPath: string): string => {
 export const readJsonStrict = <T>(cwd: string, targetPath: string): T =>
   JSON.parse(readText(cwd, targetPath)) as T;
 
-/** Parses a workspace JSON file safely, returning null if missing/invalid. */
-export const readJson = <T>(cwd: string, targetPath: string): T | null => {
-  const { safePath, relPath } = resolveSafePath(cwd, targetPath);
-  try {
-    return JSON.parse(readFileNoFollow(safePath, relPath)) as T;
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT' || err instanceof SyntaxError) return null;
-    throw err;
-  }
-};
-
 /** Writes UTF-8 content inside cwd, creating safe parents without symlinks. */
 export const writeText = (cwd: string, targetPath: string, content: string): void => {
   const { rootReal, safePath, relPath } = resolveSafePath(cwd, targetPath);
@@ -270,68 +277,4 @@ export const detectProject = (cwd: string, pkg: PackageJson): DetectedProject =>
     isNext: Boolean(deps.next),
     isElysia: Boolean(deps.elysia)
   };
-};
-
-const runCommand = (cwd: string, command: string, args: string[]): void => {
-  const result = spawnSync(command, args, { cwd, stdio: 'inherit' });
-  if (result.status !== 0) {
-    console.error(c.red(`Failed to execute: ${command} ${args.join(' ')}`));
-    process.exit(result.status ?? 1);
-  }
-};
-
-const getInstalledDeps = (pkg: PackageJson): Set<string> => {
-  const installed = new Set<string>();
-  for (const record of [pkg.dependencies, pkg.devDependencies]) {
-    for (const name of Object.keys(record ?? {})) {
-      installed.add(name);
-    }
-  }
-  return installed;
-};
-
-const BASE_REQUIRED_DEV_DEPS = [
-  'eslint',
-  'eslint-plugin-ai-guardrails',
-  '@typescript-eslint/parser',
-  'typescript',
-  'typescript-eslint'
-];
-
-/** Returns required devDependencies not yet listed in package.json. */
-export const getMissingDeps = (pkg: PackageJson, additionalDevDeps: string[] = []): string[] => {
-  const required = [...BASE_REQUIRED_DEV_DEPS, ...additionalDevDeps];
-  const installed = getInstalledDeps(pkg);
-  return required.filter((name) => !installed.has(name));
-};
-
-/** Builds CLI arguments to install devDependencies for a package manager. */
-export const getInstallArgs = (pm: PackageManager, missing: string[]): string[] => {
-  const installArgsByPm: Record<PackageManager, string[]> = {
-    npm: ['install', '--save-dev', ...missing],
-    pnpm: ['add', '-D', ...missing],
-    yarn: ['add', '-D', ...missing],
-    bun: ['add', '-d', ...missing]
-  };
-  return installArgsByPm[pm];
-};
-
-/** Formats a printable install command for missing dependencies, or null. */
-export const formatInstallCommand = (pm: PackageManager, missing: string[]): string | null => {
-  if (missing.length === 0) return null;
-  return `${pm} ${getInstallArgs(pm, missing).join(' ')}`;
-};
-
-/** Installs missing peer and framework devDependencies via the detected PM. */
-export const ensureDeps = (
-  cwd: string,
-  pkg: PackageJson,
-  pm: PackageManager,
-  additionalDevDeps: string[] = []
-): void => {
-  const missing = getMissingDeps(pkg, additionalDevDeps);
-  if (missing.length === 0) return;
-
-  console.log(c.cyan(`Installing missing dependencies: ${missing.join(', ')}...`));
-  runCommand(cwd, pm, getInstallArgs(pm, missing));
 };

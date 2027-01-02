@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { PRESET_RULES, type PresetName } from '../configs/presets';
+import { PRESET_RULES, type PresetName, VALID_PRESETS } from '../configs/presets';
 import { c } from './colors';
 import { backupFile, fileExists, readText, resolveSafePath, writeText } from './utils';
 
@@ -14,11 +14,6 @@ export const VALID_AI_TOOLS = [
 ] as const;
 /** Union of supported AI assistant tool identifiers. */
 export type AiToolId = (typeof VALID_AI_TOOLS)[number];
-
-/** Backward-compatible alias for supported AI rule platform identifiers. */
-export const VALID_AI_RULE_PLATFORMS = VALID_AI_TOOLS;
-/** Backward-compatible alias for AI rule platform IDs. */
-export type AiRulePlatformId = AiToolId;
 
 /** Opening HTML comment marker for managed guardrail sections. */
 export const AI_GUARDRAILS_START_MARKER = '<!-- ai-guardrails:start -->';
@@ -42,48 +37,39 @@ type AiToolSpec = {
   path: string;
   mode: 'shared' | 'dedicated';
   format: (instruction: string) => string;
+  formatLegacy?: (instruction: string) => string;
 };
 
 const KIRO_FOOTER =
   '<!-- KIRO-INSTRUCTION: Enforce strict comment density and quality compliance across all code generation tasks. -->';
 
+const formatShared = (instruction: string): string => `${wrapGuardrailsBlock(instruction)}\n`;
+
+const dedicatedSpec = (
+  id: AiToolId,
+  path: string,
+  frontmatter: string,
+  footer = ''
+): AiToolSpec => ({
+  id,
+  path,
+  mode: 'dedicated',
+  format: (instruction) => `${frontmatter}\n\n${wrapGuardrailsBlock(instruction)}${footer}\n`,
+  formatLegacy: (instruction) => `${frontmatter}\n\n${instruction}${footer}\n`
+});
+
 const AI_TOOL_SPECS: readonly AiToolSpec[] = [
-  {
-    id: 'agents',
-    path: 'AGENTS.md',
-    mode: 'shared',
-    format: (instruction) => `${wrapGuardrailsBlock(instruction)}\n`
-  },
-  {
-    id: 'claude',
-    path: 'CLAUDE.md',
-    mode: 'shared',
-    format: (instruction) => `${wrapGuardrailsBlock(instruction)}\n`
-  },
-  {
-    id: 'copilot',
-    path: '.github/copilot-instructions.md',
-    mode: 'shared',
-    format: (instruction) => `${wrapGuardrailsBlock(instruction)}\n`
-  },
-  {
-    id: 'cursor',
-    path: '.cursor/rules/ai-guardrails.mdc',
-    mode: 'dedicated',
-    format: (instruction) => `---\nalwaysApply: true\n---\n\n${instruction}\n`
-  },
-  {
-    id: 'windsurf',
-    path: '.windsurf/rules/ai-guardrails.md',
-    mode: 'dedicated',
-    format: (instruction) => `---\ntrigger: always_on\n---\n\n${instruction}\n`
-  },
-  {
-    id: 'kiro',
-    path: '.kiro/steering/ai-guardrails.md',
-    mode: 'dedicated',
-    format: (instruction) => `---\ninclusion: always\n---\n\n${instruction}\n\n${KIRO_FOOTER}\n`
-  }
+  { id: 'agents', path: 'AGENTS.md', mode: 'shared', format: formatShared },
+  { id: 'claude', path: 'CLAUDE.md', mode: 'shared', format: formatShared },
+  { id: 'copilot', path: '.github/copilot-instructions.md', mode: 'shared', format: formatShared },
+  dedicatedSpec('cursor', '.cursor/rules/ai-guardrails.mdc', '---\nalwaysApply: true\n---'),
+  dedicatedSpec('windsurf', '.windsurf/rules/ai-guardrails.md', '---\ntrigger: always_on\n---'),
+  dedicatedSpec(
+    'kiro',
+    '.kiro/steering/ai-guardrails.md',
+    '---\ninclusion: always\n---',
+    `\n\n${KIRO_FOOTER}`
+  )
 ];
 
 const getRuleOptionObject = (entry: unknown): Record<string, unknown> => {
@@ -202,7 +188,6 @@ export const detectAiTools = (
 export type GenerateAiRulesOptions = {
   force?: boolean;
   tools?: readonly AiToolId[];
-  platforms?: readonly AiToolId[];
   preset?: PresetName;
 };
 
@@ -211,6 +196,51 @@ export type PlannedAiRules = {
   tools: AiToolId[];
   source: AiToolsSource;
   actions: AiRuleFileAction[];
+};
+
+const hasManagedMarkers = (content: string): boolean => {
+  const startIdx = content.indexOf(AI_GUARDRAILS_START_MARKER);
+  const endIdx = content.indexOf(AI_GUARDRAILS_END_MARKER);
+  return startIdx !== -1 && endIdx !== -1 && startIdx < endIdx;
+};
+
+const matchesUnmodifiedLegacyDedicated = (spec: AiToolSpec, existing: string): boolean => {
+  if (!spec.formatLegacy) return false;
+  const normalized = existing.replace(/\r\n/g, '\n');
+  return VALID_PRESETS.some(
+    (preset) => spec.formatLegacy?.(renderAiInstruction(preset)) === normalized
+  );
+};
+
+const planDedicatedToolAction = (
+  spec: AiToolSpec,
+  existing: string,
+  instruction: string,
+  force: boolean
+): AiRuleFileAction => {
+  if (hasManagedMarkers(existing)) {
+    const merged = mergeGuardrailsSection(existing, instruction);
+    if (merged === existing) {
+      return {
+        path: spec.path,
+        action: 'skip',
+        content: existing,
+        skipReason: 'already up to date'
+      };
+    }
+    return { path: spec.path, action: 'merge', content: merged, backupPath: `${spec.path}.bak` };
+  }
+
+  const content = spec.format(instruction);
+  if (matchesUnmodifiedLegacyDedicated(spec, existing)) {
+    return { path: spec.path, action: 'merge', content, backupPath: `${spec.path}.bak` };
+  }
+
+  if (force) {
+    return { path: spec.path, action: 'overwrite', content, backupPath: `${spec.path}.bak` };
+  }
+
+  return { path: spec.path, action: 'skip', content, skipReason: 'exists; preserved' };
 };
 
 const planToolAction = (
@@ -225,8 +255,8 @@ const planToolAction = (
     return { path: spec.path, action: 'create', content: spec.format(instruction) };
   }
 
+  const existing = readText(cwd, spec.path);
   if (spec.mode === 'shared') {
-    const existing = readText(cwd, spec.path);
     const merged = mergeGuardrailsSection(existing, instruction);
     if (merged === existing) {
       return {
@@ -236,30 +266,10 @@ const planToolAction = (
         skipReason: 'already up to date'
       };
     }
-    return {
-      path: spec.path,
-      action: 'merge',
-      content: merged,
-      backupPath: `${spec.path}.bak`
-    };
+    return { path: spec.path, action: 'merge', content: merged, backupPath: `${spec.path}.bak` };
   }
 
-  const content = spec.format(instruction);
-  if (force) {
-    return {
-      path: spec.path,
-      action: 'overwrite',
-      content,
-      backupPath: `${spec.path}.bak`
-    };
-  }
-
-  return {
-    path: spec.path,
-    action: 'skip',
-    content,
-    skipReason: 'exists; preserved'
-  };
+  return planDedicatedToolAction(spec, existing, instruction, force);
 };
 
 /** Computes planned create, merge, overwrite, or skip AI rule file actions. */
@@ -267,9 +277,8 @@ export const planAiRuleActions = (
   cwd: string,
   options: GenerateAiRulesOptions = {}
 ): PlannedAiRules => {
-  const explicitTools = options.tools ?? options.platforms;
-  const selection = explicitTools
-    ? { tools: Array.from(new Set(explicitTools)), source: 'explicit' as const }
+  const selection = options.tools
+    ? { tools: Array.from(new Set(options.tools)), source: 'explicit' as const }
     : detectAiTools(cwd);
 
   const selectedSet = new Set<AiToolId>(selection.tools);
