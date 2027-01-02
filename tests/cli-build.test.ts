@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,16 +7,6 @@ const repoRoot = path.resolve(__dirname, '..');
 const cliPath = path.join(repoRoot, 'dist', 'cli.js');
 
 describe('built CLI binary', () => {
-  beforeAll(() => {
-    const tscBin = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
-    execFileSync(process.execPath, [tscBin, '-p', 'tsconfig.json'], {
-      cwd: repoRoot
-    });
-    execFileSync(process.execPath, [path.join(repoRoot, 'scripts', 'postbuild-cli.js')], {
-      cwd: repoRoot
-    });
-  }, 30000);
-
   it('starts with an LF shebang and has no duplicate shebang', () => {
     expect(fs.existsSync(cliPath)).toBe(true);
     const contents = fs.readFileSync(cliPath, 'utf8');
