@@ -84,7 +84,33 @@ ruleTester.run('max-function-lines', rule as unknown as Rule.RuleModule, {
       `,
       options: [{ max: 4, skipComments: true, skipBlankLines: true }]
     },
-    // Edge case: trailing inline comment on code line
+    // Edge case: single-line expression-body arrow with skipSingleLine
+    {
+      code: `const fn = () => 42;`,
+      options: [{ max: 1, skipSingleLine: true }]
+    },
+    // Edge case: multi-line expression-body arrow within limit
+    {
+      code: `
+        const makeObj = () => ({
+          a: 1,
+          b: 2
+        });
+      `,
+      options: [{ max: 4 }]
+    },
+    // Edge case: multiple adjacent comments on one line with no code are skipped
+    {
+      code: `
+        function withAdjacentComments() {
+          /* a */ /* b */ // c
+          const x = 1;
+          return x;
+        }
+      `,
+      options: [{ max: 4, skipComments: true, skipBlankLines: true }]
+    },
+    // Edge case: trailing inline comment on code line still counts toward line total
     {
       code: `
         function withTrailingComment() {
@@ -93,7 +119,7 @@ ruleTester.run('max-function-lines', rule as unknown as Rule.RuleModule, {
           return a + b;
         }
       `,
-      options: [{ max: 3, skipComments: true, skipBlankLines: true }]
+      options: [{ max: 5, skipComments: true, skipBlankLines: true }]
     }
   ],
   invalid: [
@@ -266,6 +292,192 @@ ruleTester.run('max-function-lines', rule as unknown as Rule.RuleModule, {
           data: { name: '#privateField', actual: '6', max: '4' },
           line: 15,
           endLine: 15
+        }
+      ]
+    },
+    // Code lines with trailing inline comments are counted even when skipComments is true
+    {
+      code: `
+        function withTrailingComment() {
+          const a = 1; // inline comment
+          const b = 2; // another comment
+          return a + b;
+        }
+      `,
+      options: [{ max: 4, skipComments: true, skipBlankLines: true }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'withTrailingComment', actual: '5', max: '4' },
+          line: 2,
+          endLine: 2
+        }
+      ]
+    },
+    // Leading inline comments and multi-line block comment boundary lines with code are counted
+    {
+      code: `
+        function withInlineBlockComments() {
+          /* leading */ const a = 1;
+          const b = 2; /* start
+           * interior comment-only line
+           */ const c = 3;
+          return a + b + c;
+        }
+      `,
+      options: [{ max: 5, skipComments: true, skipBlankLines: true }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'withInlineBlockComments', actual: '6', max: '5' },
+          line: 2,
+          endLine: 2
+        }
+      ]
+    },
+    // Multi-line expression-body arrow returning an object literal
+    {
+      code: `
+        const buildConfig = () => ({
+          host: 'localhost',
+          port: 3000,
+          debug: true,
+          retries: 3
+        });
+      `,
+      options: [{ max: 4 }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'buildConfig', actual: '6', max: '4' },
+          line: 2,
+          endLine: 2
+        }
+      ]
+    },
+    // Multi-line expression-body arrow returning JSX
+    {
+      code: `
+        const Card = () => (
+          <section>
+            <h1>Title</h1>
+            <p>Body</p>
+            <footer>End</footer>
+          </section>
+        );
+      `,
+      languageOptions: {
+        parserOptions: {
+          ecmaFeatures: { jsx: true }
+        }
+      },
+      options: [{ max: 4 }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'Card', actual: '5', max: '4' },
+          line: 2,
+          endLine: 2
+        }
+      ]
+    },
+    // Class field expression-body arrow resolves PropertyDefinition name
+    {
+      code: `
+        class Widget {
+          render = () => ({
+            a: 1,
+            b: 2,
+            c: 3
+          });
+        }
+      `,
+      options: [{ max: 4 }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'render', actual: '5', max: '4' },
+          line: 3,
+          endLine: 3
+        }
+      ]
+    },
+    // Anonymous default-exported FunctionDeclaration reports "default"
+    {
+      code: `
+        export default function () {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        }
+      `,
+      options: [{ max: 4 }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'default', actual: '6', max: '4' },
+          line: 2,
+          endLine: 2
+        }
+      ]
+    },
+    // Anonymous default-exported ArrowFunctionExpression reports "default"
+    {
+      code: `
+        export default () => ({
+          a: 1,
+          b: 2,
+          c: 3
+        });
+      `,
+      options: [{ max: 4 }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'default', actual: '5', max: '4' },
+          line: 2,
+          endLine: 2
+        }
+      ]
+    },
+    // Anonymous default-exported FunctionExpression reports "default"
+    {
+      code: `
+        export default (function () {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        });
+      `,
+      options: [{ max: 4 }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'default', actual: '6', max: '4' },
+          line: 2,
+          endLine: 2
+        }
+      ]
+    },
+    // Named default-exported FunctionDeclaration preserves its declared name
+    {
+      code: `
+        export default function myHandler() {
+          const a = 1;
+          const b = 2;
+          const c = 3;
+          return a + b + c;
+        }
+      `,
+      options: [{ max: 4 }],
+      errors: [
+        {
+          messageId: 'tooManyFunctionLines',
+          data: { name: 'myHandler', actual: '6', max: '4' },
+          line: 2,
+          endLine: 2
         }
       ]
     }

@@ -4,24 +4,28 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { generateAiRules } from '../src/cli/ai-rules';
+import { c, shouldUseColor } from '../src/cli/colors';
 import { DEFAULT_CLI_OPTIONS, parseCliArgs } from '../src/cli/options';
 import { buildInitPlan } from '../src/cli/planner';
 import { backupFile, detectPackageManager, detectProject } from '../src/cli/utils';
 
 const repoRoot = path.resolve(__dirname, '..');
 const cliPath = path.join(repoRoot, 'dist', 'cli.js');
+const ANSI_ESCAPE = '\x1b[';
 
 const runBuiltCli = (
   cwd: string,
   args: string[],
-  options: { input?: string; ignoreStdin?: boolean } = {}
+  options: { input?: string; ignoreStdin?: boolean; env?: NodeJS.ProcessEnv } = {}
 ) => {
   const spawnArgs = process.platform === 'win32' ? [cliPath, ...args] : args;
   const bin = process.platform === 'win32' ? process.execPath : cliPath;
+  const env = options.env ? { ...process.env, ...options.env } : process.env;
 
   if (options.ignoreStdin) {
     return spawnSync(bin, spawnArgs, {
       cwd,
+      env,
       stdio: ['ignore', 'pipe', 'pipe'],
       encoding: 'utf8'
     });
@@ -29,6 +33,7 @@ const runBuiltCli = (
 
   return spawnSync(bin, spawnArgs, {
     cwd,
+    env,
     input: options.input,
     encoding: 'utf8'
   });
@@ -194,6 +199,232 @@ describe('CLI unit helpers: parseCliArgs, detectProject, backupFile', () => {
     generateAiRules(workspaceDir, { force: true, tools: ['cursor', 'windsurf'] });
     expect(fs.readFileSync(`${cursorRule}.bak`, 'utf8')).toBe('CUSTOM CURSOR RULES\n');
     expect(fs.readFileSync(cursorRule, 'utf8')).toContain('AI-Guardrails Mandatory Instructions');
+  });
+});
+
+describe('detectPackageManager ancestor traversal, packageManager field, and user agent', () => {
+  let rootDir: string;
+  let originalUserAgent: string | undefined;
+
+  beforeEach(() => {
+    rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-guardrails-pm-'));
+    originalUserAgent = process.env.npm_config_user_agent;
+    delete process.env.npm_config_user_agent;
+  });
+
+  afterEach(() => {
+    if (originalUserAgent === undefined) {
+      delete process.env.npm_config_user_agent;
+    } else {
+      process.env.npm_config_user_agent = originalUserAgent;
+    }
+    fs.rmSync(rootDir, { recursive: true, force: true });
+  });
+
+  it('detects ancestor lockfiles from nested monorepo sub-packages', () => {
+    const repoDir = path.join(rootDir, 'monorepo');
+    const subPkgDir = path.join(repoDir, 'apps', 'web');
+    fs.mkdirSync(path.join(repoDir, '.git'), { recursive: true });
+    fs.mkdirSync(subPkgDir, { recursive: true });
+
+    fs.writeFileSync(path.join(repoDir, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n', 'utf8');
+    expect(detectPackageManager(subPkgDir)).toBe('pnpm');
+
+    fs.rmSync(path.join(repoDir, 'pnpm-lock.yaml'));
+    fs.writeFileSync(path.join(repoDir, 'yarn.lock'), '', 'utf8');
+    expect(detectPackageManager(subPkgDir)).toBe('yarn');
+
+    fs.rmSync(path.join(repoDir, 'yarn.lock'));
+    fs.writeFileSync(path.join(repoDir, 'bun.lock'), '', 'utf8');
+    expect(detectPackageManager(subPkgDir)).toBe('bun');
+
+    fs.rmSync(path.join(repoDir, 'bun.lock'));
+    fs.writeFileSync(path.join(repoDir, 'bun.lockb'), '', 'utf8');
+    expect(detectPackageManager(subPkgDir)).toBe('bun');
+
+    fs.rmSync(path.join(repoDir, 'bun.lockb'));
+    fs.writeFileSync(path.join(repoDir, 'package-lock.json'), '{}', 'utf8');
+    expect(detectPackageManager(subPkgDir)).toBe('npm');
+  });
+
+  it('prefers package.json packageManager field over lockfiles in the same directory and ancestors', () => {
+    const repoDir = path.join(rootDir, 'repo');
+    const subPkgDir = path.join(repoDir, 'apps', 'web');
+    fs.mkdirSync(path.join(repoDir, '.git'), { recursive: true });
+    fs.mkdirSync(subPkgDir, { recursive: true });
+
+    fs.writeFileSync(path.join(repoDir, 'package-lock.json'), '{}', 'utf8');
+    fs.writeFileSync(
+      path.join(repoDir, 'package.json'),
+      JSON.stringify({ name: 'root', packageManager: 'pnpm@9.12.0' }),
+      'utf8'
+    );
+    expect(detectPackageManager(subPkgDir)).toBe('pnpm');
+
+    fs.writeFileSync(
+      path.join(subPkgDir, 'package.json'),
+      JSON.stringify({ name: 'web', packageManager: 'yarn@4.5.0' }),
+      'utf8'
+    );
+    fs.writeFileSync(path.join(subPkgDir, 'pnpm-lock.yaml'), '', 'utf8');
+    expect(detectPackageManager(subPkgDir)).toBe('yarn');
+
+    fs.writeFileSync(
+      path.join(subPkgDir, 'package.json'),
+      JSON.stringify({ name: 'web', packageManager: 'bun@1.1.30' }),
+      'utf8'
+    );
+    expect(detectPackageManager(subPkgDir)).toBe('bun');
+
+    fs.writeFileSync(
+      path.join(subPkgDir, 'package.json'),
+      JSON.stringify({ name: 'web', packageManager: 'npm@10.9.0' }),
+      'utf8'
+    );
+    expect(detectPackageManager(subPkgDir)).toBe('npm');
+  });
+
+  it('stops ancestor traversal after checking the directory containing .git', () => {
+    const outerDir = path.join(rootDir, 'outer');
+    const repoDir = path.join(outerDir, 'repo');
+    const subPkgDir = path.join(repoDir, 'packages', 'ui');
+    fs.mkdirSync(path.join(repoDir, '.git'), { recursive: true });
+    fs.mkdirSync(subPkgDir, { recursive: true });
+
+    fs.writeFileSync(path.join(outerDir, 'pnpm-lock.yaml'), '', 'utf8');
+    expect(detectPackageManager(subPkgDir)).toBe('npm');
+
+    fs.writeFileSync(path.join(repoDir, 'yarn.lock'), '', 'utf8');
+    expect(detectPackageManager(subPkgDir)).toBe('yarn');
+
+    // Also stop at a .git file (e.g., git worktree or submodule).
+    const worktreeRepo = path.join(outerDir, 'worktree');
+    const worktreeSub = path.join(worktreeRepo, 'apps', 'api');
+    fs.mkdirSync(worktreeSub, { recursive: true });
+    fs.writeFileSync(path.join(worktreeRepo, '.git'), 'gitdir: ../.git/worktrees/wt\n', 'utf8');
+    expect(detectPackageManager(worktreeSub)).toBe('npm');
+  });
+
+  it('falls through cleanly on invalid package.json or broken symlinks', () => {
+    const repoDir = path.join(rootDir, 'broken-meta');
+    const subPkgDir = path.join(repoDir, 'apps', 'web');
+    fs.mkdirSync(path.join(repoDir, '.git'), { recursive: true });
+    fs.mkdirSync(subPkgDir, { recursive: true });
+
+    fs.writeFileSync(path.join(subPkgDir, 'package.json'), '{ invalid json', 'utf8');
+    fs.symlinkSync(path.join(rootDir, 'missing-target'), path.join(repoDir, 'package.json'));
+    fs.writeFileSync(path.join(repoDir, 'pnpm-lock.yaml'), '', 'utf8');
+
+    expect(detectPackageManager(subPkgDir)).toBe('pnpm');
+  });
+
+  it('falls back to npm_config_user_agent only when no workspace metadata or lockfile matches', () => {
+    const repoDir = path.join(rootDir, 'ua-repo');
+    const subPkgDir = path.join(repoDir, 'apps', 'web');
+    fs.mkdirSync(path.join(repoDir, '.git'), { recursive: true });
+    fs.mkdirSync(subPkgDir, { recursive: true });
+
+    process.env.npm_config_user_agent = 'pnpm/9.12.0 npm/? node/v22.0.0 linux x64';
+    expect(detectPackageManager(subPkgDir)).toBe('pnpm');
+
+    process.env.npm_config_user_agent = 'yarn/4.5.0 npm/? node/v22.0.0 linux x64';
+    expect(detectPackageManager(subPkgDir)).toBe('yarn');
+
+    process.env.npm_config_user_agent = 'bun/1.1.30 npm/? node/v22.0.0 linux x64';
+    expect(detectPackageManager(subPkgDir)).toBe('bun');
+
+    process.env.npm_config_user_agent = 'npm/10.9.0 node/v22.0.0 linux x64';
+    expect(detectPackageManager(subPkgDir)).toBe('npm');
+
+    // Workspace lockfile takes precedence over npx/npm user agent.
+    fs.writeFileSync(path.join(repoDir, 'pnpm-lock.yaml'), '', 'utf8');
+    expect(detectPackageManager(subPkgDir)).toBe('pnpm');
+  });
+});
+
+describe('CLI colors: NO_COLOR, FORCE_COLOR, and TTY handling', () => {
+  let originalNoColor: string | undefined;
+  let originalForceColor: string | undefined;
+  let originalIsTtyDescriptor: PropertyDescriptor | undefined;
+
+  const setStdoutIsTty = (value: boolean | undefined): void => {
+    Object.defineProperty(process.stdout, 'isTTY', {
+      value,
+      configurable: true,
+      writable: true
+    });
+  };
+
+  beforeEach(() => {
+    originalNoColor = process.env.NO_COLOR;
+    originalForceColor = process.env.FORCE_COLOR;
+    originalIsTtyDescriptor = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
+    delete process.env.NO_COLOR;
+    delete process.env.FORCE_COLOR;
+  });
+
+  afterEach(() => {
+    if (originalNoColor === undefined) {
+      delete process.env.NO_COLOR;
+    } else {
+      process.env.NO_COLOR = originalNoColor;
+    }
+    if (originalForceColor === undefined) {
+      delete process.env.FORCE_COLOR;
+    } else {
+      process.env.FORCE_COLOR = originalForceColor;
+    }
+    if (originalIsTtyDescriptor) {
+      Object.defineProperty(process.stdout, 'isTTY', originalIsTtyDescriptor);
+    } else {
+      delete (process.stdout as { isTTY?: boolean }).isTTY;
+    }
+  });
+
+  it('follows process.stdout.isTTY when NO_COLOR and FORCE_COLOR are unset', () => {
+    setStdoutIsTty(false);
+    expect(shouldUseColor()).toBe(false);
+    expect(c.green('ok')).toBe('ok');
+    expect(c.yellow('warn')).toBe('warn');
+    expect(c.cyan('info')).toBe('info');
+    expect(c.red('err')).toBe('err');
+    expect(c.magenta('hi')).toBe('hi');
+    expect(c.bold('strong')).toBe('strong');
+
+    setStdoutIsTty(true);
+    expect(shouldUseColor()).toBe(true);
+    expect(c.green('ok')).toBe('\x1b[32mok\x1b[0m');
+    expect(c.bold('strong')).toBe('\x1b[1mstrong\x1b[0m');
+  });
+
+  it('disables colors when NO_COLOR is set and non-empty, even with TTY or FORCE_COLOR', () => {
+    setStdoutIsTty(true);
+    process.env.FORCE_COLOR = '1';
+    process.env.NO_COLOR = '1';
+
+    expect(shouldUseColor()).toBe(false);
+    expect(c.red('fail')).toBe('fail');
+
+    // Per no-color.org, an empty NO_COLOR string does not disable colors.
+    process.env.NO_COLOR = '';
+    expect(shouldUseColor()).toBe(true);
+    expect(c.red('fail')).toBe('\x1b[31mfail\x1b[0m');
+  });
+
+  it('honors FORCE_COLOR for non-zero values and disables for 0/false', () => {
+    setStdoutIsTty(false);
+    process.env.FORCE_COLOR = '1';
+    expect(shouldUseColor()).toBe(true);
+    expect(c.cyan('hello')).toBe('\x1b[36mhello\x1b[0m');
+
+    setStdoutIsTty(true);
+    process.env.FORCE_COLOR = '0';
+    expect(shouldUseColor()).toBe(false);
+    expect(c.cyan('hello')).toBe('hello');
+
+    process.env.FORCE_COLOR = 'false';
+    expect(shouldUseColor()).toBe(false);
+    expect(c.cyan('hello')).toBe('hello');
   });
 });
 
@@ -710,5 +941,40 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
     expect(badPreset.stderr).toContain('Invalid --preset');
     expect(badPreset.stderr).toContain('relaxed, recommended, strict');
     expect(badPreset.stderr).toContain('Usage:');
+  });
+
+  it('detects ancestor pnpm lockfile in monorepo sub-packages and strips ANSI codes in non-TTY output', () => {
+    const subPkgDir = path.join(rootDir, 'apps', 'web');
+    fs.mkdirSync(path.join(rootDir, '.git'), { recursive: true });
+    fs.mkdirSync(subPkgDir, { recursive: true });
+    fs.writeFileSync(path.join(rootDir, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n', 'utf8');
+    fs.writeFileSync(
+      path.join(subPkgDir, 'package.json'),
+      JSON.stringify({ name: '@acme/web', version: '1.0.0' }, null, 2),
+      'utf8'
+    );
+
+    const plainRes = runBuiltCli(subPkgDir, ['init', '--dry-run'], {
+      ignoreStdin: true,
+      env: { NO_COLOR: '', FORCE_COLOR: '', npm_config_user_agent: 'npm/10.9.0 node/v22.0.0' }
+    });
+    expect(plainRes.status).toBe(0);
+    expect(plainRes.stdout).toContain('Detected package manager: pnpm');
+    expect(plainRes.stdout).toContain('pnpm add -D');
+    expect(plainRes.stdout).not.toContain(ANSI_ESCAPE);
+
+    const forcedRes = runBuiltCli(subPkgDir, ['init', '--dry-run'], {
+      ignoreStdin: true,
+      env: { NO_COLOR: '', FORCE_COLOR: '1' }
+    });
+    expect(forcedRes.status).toBe(0);
+    expect(forcedRes.stdout).toContain(ANSI_ESCAPE);
+
+    const noColorRes = runBuiltCli(subPkgDir, ['init', '--dry-run'], {
+      ignoreStdin: true,
+      env: { NO_COLOR: '1', FORCE_COLOR: '1' }
+    });
+    expect(noColorRes.status).toBe(0);
+    expect(noColorRes.stdout).not.toContain(ANSI_ESCAPE);
   });
 });

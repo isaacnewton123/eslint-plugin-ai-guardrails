@@ -71,11 +71,14 @@
   },
   "peerDependencies": {
     "@typescript-eslint/parser": "^6.0.0 || ^7.0.0 || ^8.0.0",
-    "eslint": "^8.0.0 || ^9.0.0",
+    "eslint": "^8.0.0 || ^9.0.0 || ^10.0.0",
     "typescript": ">=5.0.0"
   },
   "peerDependenciesMeta": {
     "@typescript-eslint/parser": {
+      "optional": true
+    },
+    "typescript": {
       "optional": true
     }
   },
@@ -90,10 +93,10 @@
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.3.0",
     "eslint-plugin-jsdoc": "^65.12.2",
-    "globals": "^15.0.0",
+    "globals": "^17.15.1",
     "husky": "^9.1.7",
     "jest": "^30.5.2",
-    "lint-staged": "^15.5.0",
+    "lint-staged": "^17.7.1",
     "prettier": "^3.10.3",
     "publint": "^0.3.25",
     "ts-jest": "^29.2.5",

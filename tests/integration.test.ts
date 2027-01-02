@@ -180,7 +180,7 @@ describe('lazy @typescript-eslint/parser loading', () => {
     });
   });
 
-  it('resolves languageOptions.parser to undefined without throwing when @typescript-eslint/parser is missing', () => {
+  it('omits languageOptions without throwing when @typescript-eslint/parser is missing', () => {
     jest.isolateModules(() => {
       jest.doMock('@typescript-eslint/parser', () => {
         throw new Error("Cannot find module '@typescript-eslint/parser'");
@@ -192,7 +192,8 @@ describe('lazy @typescript-eslint/parser loading', () => {
       for (const preset of PRESET_NAMES) {
         const flatPreset = isolatedPlugin.flatConfigs[preset];
         expect(flatPreset).toBeDefined();
-        expect(flatPreset.languageOptions.parser).toBeUndefined();
+        expect('languageOptions' in flatPreset).toBe(false);
+        expect(flatPreset.languageOptions).toBeUndefined();
         expect(isolatedPlugin.flatConfigs[preset]).toBe(flatPreset);
       }
     });

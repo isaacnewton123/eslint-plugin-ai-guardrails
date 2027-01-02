@@ -14,20 +14,20 @@ This rule catches function bloat early so you can decompose into smaller, focuse
 
 - Function declarations (`function foo() {}`)
 - Function expressions (`const foo = function() {}`)
-- Arrow functions with block bodies (`const foo = () => {}`)
-- Class methods and object methods
+- Arrow functions with block bodies (`const foo = () => {}`) and multi-line expression bodies (`const foo = () => ({ ... })`)
+- Class methods, class field arrow functions, and object methods
 - Nested functions (each is checked independently)
 
-Arrow functions with expression bodies (e.g., `const fn = () => 42`) are not checked since they are inherently single-expression.
+Multi-line expression-body arrow functions (such as implicit-return JSX or object literals) are checked just like block-body functions. Single-line expression-body arrow functions (e.g., `const fn = () => 42`) count as 1 line and are skipped when `skipSingleLine` is enabled.
 
 ## Options
 
-| Option           | Type      | Default | Description                                                                             |
-| ---------------- | --------- | ------- | --------------------------------------------------------------------------------------- |
-| `max`            | `number`  | `50`    | Maximum effective lines per function body                                               |
-| `skipBlankLines` | `boolean` | `true`  | Don't count blank lines                                                                 |
-| `skipComments`   | `boolean` | `true`  | Skip any line containing a comment (including code lines with trailing inline comments) |
-| `skipSingleLine` | `boolean` | `false` | Ignore single-line functions                                                            |
+| Option           | Type      | Default | Description                                                            |
+| ---------------- | --------- | ------- | ---------------------------------------------------------------------- |
+| `max`            | `number`  | `50`    | Maximum effective lines per function body                              |
+| `skipBlankLines` | `boolean` | `true`  | Don't count blank lines                                                |
+| `skipComments`   | `boolean` | `true`  | Don't count comment-only lines (code lines with inline comments count) |
+| `skipSingleLine` | `boolean` | `false` | Ignore single-line functions                                           |
 
 ```json
 {

@@ -3,9 +3,14 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { c } from './colors';
 import type { JsonValue } from './json';
+import { type PackageManager, detectPackageManager } from './package-manager';
+
+/** Re-exported package manager type and ancestor-aware detector. */
+export { type PackageManager, detectPackageManager };
 
 /** Minimal shape of a project package.json manifest read by the CLI. */
 export type PackageJson = {
+  packageManager?: string;
   scripts?: Record<string, string>;
   devDependencies?: Record<string, string>;
   dependencies?: Record<string, string>;
@@ -18,9 +23,6 @@ export type DetectedProject = {
   isNext: boolean;
   isElysia: boolean;
 };
-
-/** Supported Node.js package managers detected by the CLI. */
-export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 
 const isPathInside = (root: string, candidate: string): boolean => {
   const rel = path.relative(root, candidate);
@@ -268,14 +270,6 @@ export const detectProject = (cwd: string, pkg: PackageJson): DetectedProject =>
     isNext: Boolean(deps.next),
     isElysia: Boolean(deps.elysia)
   };
-};
-
-/** Detects the active workspace package manager from lockfile presence. */
-export const detectPackageManager = (cwd: string): PackageManager => {
-  if (fileExists(cwd, 'pnpm-lock.yaml')) return 'pnpm';
-  if (fileExists(cwd, 'yarn.lock')) return 'yarn';
-  if (fileExists(cwd, 'bun.lockb') || fileExists(cwd, 'bun.lock')) return 'bun';
-  return 'npm';
 };
 
 const runCommand = (cwd: string, command: string, args: string[]): void => {
