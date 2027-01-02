@@ -2,7 +2,11 @@
  * Integration smoke tests — verify the plugin loads correctly
  * and exports match the expected public API surface.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import type { TSESLint } from '@typescript-eslint/utils';
+
+const PRESET_NAMES = ['relaxed', 'recommended', 'strict'] as const;
 
 describe('plugin exports', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -20,14 +24,27 @@ describe('plugin exports', () => {
     );
   });
 
-  it('exports configs.recommended (legacy)', () => {
+  it('exports configs.relaxed, configs.recommended, and configs.strict (legacy)', () => {
     expect(plugin.configs).toBeDefined();
-    expect(plugin.configs.recommended).toBeDefined();
-    expect(plugin.configs.recommended.plugins).toContain('ai-guardrails');
+    for (const preset of PRESET_NAMES) {
+      expect(plugin.configs[preset]).toBeDefined();
+      expect(plugin.configs[preset].plugins).toContain('ai-guardrails');
+    }
   });
 
-  it('exports flatConfigs.recommended (ESLint v9)', () => {
+  it('exports flatConfigs.relaxed, flatConfigs.recommended, and flatConfigs.strict (ESLint v9)', () => {
     expect(plugin.flatConfigs).toBeDefined();
+
+    expect(plugin.flatConfigs.relaxed).toBeDefined();
+    expect(plugin.flatConfigs.relaxed.name).toBe('ai-guardrails/relaxed');
+    expect(plugin.flatConfigs.relaxed.plugins).toHaveProperty('ai-guardrails');
+    expect(plugin.flatConfigs.relaxed.rules).toEqual({
+      'ai-guardrails/max-file-lines': ['warn', { max: 500 }],
+      'ai-guardrails/max-function-lines': ['warn', { max: 80 }],
+      'ai-guardrails/no-orphan-todos': 'warn',
+      'ai-guardrails/no-ai-obvious-comments': 'warn'
+    });
+
     expect(plugin.flatConfigs.recommended).toBeDefined();
     expect(plugin.flatConfigs.recommended.name).toBe('ai-guardrails/recommended');
     expect(plugin.flatConfigs.recommended.plugins).toHaveProperty('ai-guardrails');
@@ -37,25 +54,47 @@ describe('plugin exports', () => {
       'ai-guardrails/no-orphan-todos': 'error',
       'ai-guardrails/no-ai-obvious-comments': 'warn'
     });
+
+    expect(plugin.flatConfigs.strict).toBeDefined();
+    expect(plugin.flatConfigs.strict.name).toBe('ai-guardrails/strict');
+    expect(plugin.flatConfigs.strict.plugins).toHaveProperty('ai-guardrails');
+    expect(plugin.flatConfigs.strict.rules).toEqual({
+      'ai-guardrails/max-file-lines': ['error', { max: 200 }],
+      'ai-guardrails/max-function-lines': ['error', { max: 30 }],
+      'ai-guardrails/no-orphan-todos': [
+        'error',
+        { requireReference: true, requireDate: true }
+      ],
+      'ai-guardrails/no-ai-obvious-comments': 'error'
+    });
   });
 
-  it('keeps legacy configs.recommended and flatConfigs.recommended files and rules in parity', () => {
-    const legacyOverride = plugin.configs.recommended.overrides[0];
-    const flatRecommended = plugin.flatConfigs.recommended;
+  it('keeps legacy configs and flatConfigs files and rules in parity without shared mutable refs', () => {
+    for (const preset of PRESET_NAMES) {
+      const legacyOverride = plugin.configs[preset].overrides[0];
+      const flatPreset = plugin.flatConfigs[preset];
 
-    expect(legacyOverride.files).toEqual(flatRecommended.files);
-    expect(legacyOverride.files).not.toBe(flatRecommended.files);
-    expect(legacyOverride.rules).toEqual(flatRecommended.rules);
-    expect(legacyOverride.rules).not.toBe(flatRecommended.rules);
+      expect(legacyOverride.files).toEqual(flatPreset.files);
+      expect(legacyOverride.files).not.toBe(flatPreset.files);
+      expect(legacyOverride.rules).toEqual(flatPreset.rules);
+      expect(legacyOverride.rules).not.toBe(flatPreset.rules);
+    }
+
+    const legacyStrictMax = plugin.configs.strict.overrides[0].rules['ai-guardrails/max-file-lines'];
+    const flatStrictMax = plugin.flatConfigs.strict.rules['ai-guardrails/max-file-lines'];
+    expect(legacyStrictMax).not.toBe(flatStrictMax);
+    expect(legacyStrictMax[1]).not.toBe(flatStrictMax[1]);
   });
 
   it('default export has flatConfigs (CJS interop)', () => {
     const defaultExport = plugin.default;
     expect(defaultExport).toBeDefined();
     expect(defaultExport.flatConfigs).toBeDefined();
-    expect(defaultExport.flatConfigs.recommended).toBeDefined();
+    for (const preset of PRESET_NAMES) {
+      expect(defaultExport.flatConfigs[preset]).toBeDefined();
+      expect(defaultExport.configs[preset]).toBeDefined();
+    }
     expect(defaultExport.rules).toBeDefined();
-    expect(defaultExport.configs).toBeDefined();
   });
 
   it('plugin.meta has name and version', () => {
@@ -65,19 +104,31 @@ describe('plugin exports', () => {
     expect(typeof defaultExport.meta.version).toBe('string');
   });
 
-  it('flatConfigs.recommended.plugins["ai-guardrails"] references the plugin itself', () => {
-    const pluginRef = plugin.flatConfigs.recommended.plugins['ai-guardrails'];
-    expect(pluginRef.rules).toBe(plugin.rules);
+  it('each flatConfig references the plugin itself under plugins["ai-guardrails"]', () => {
+    for (const preset of PRESET_NAMES) {
+      const pluginRef = plugin.flatConfigs[preset].plugins['ai-guardrails'];
+      expect(pluginRef.rules).toBe(plugin.rules);
+    }
   });
 
-  it('each rule has required meta fields', () => {
+  it('each rule has required meta fields and valid docs.url matching docs/rules/<name>.md', () => {
     type AnyRuleModule = TSESLint.RuleModule<string, readonly object[]>;
     const rules = plugin.rules as Record<string, AnyRuleModule>;
-    for (const r of Object.values(rules)) {
+    const docsDir = path.join(__dirname, '..', 'docs', 'rules');
+
+    for (const [ruleName, r] of Object.entries(rules)) {
+      expect(ruleName.length).toBeGreaterThan(0);
       expect(r.meta).toBeDefined();
       expect(r.meta.type).toBeDefined();
       expect(r.meta.docs).toBeDefined();
       expect(r.meta.docs?.description).toBeDefined();
+      expect(r.meta.docs?.url).toBeDefined();
+
+      const parsedUrl = new URL(r.meta.docs?.url as string);
+      expect(parsedUrl.protocol).toBe('https:');
+      expect(parsedUrl.pathname.endsWith(`/docs/rules/${ruleName}.md`)).toBe(true);
+      expect(fs.existsSync(path.join(docsDir, `${ruleName}.md`))).toBe(true);
+
       expect(r.meta.schema).toBeDefined();
       expect(r.meta.messages).toBeDefined();
       expect(typeof r.create).toBe('function');
@@ -91,7 +142,7 @@ describe('lazy @typescript-eslint/parser loading', () => {
     jest.dontMock('@typescript-eslint/parser');
   });
 
-  it('defers loading @typescript-eslint/parser until flatConfigs.recommended is read and caches the preset', () => {
+  it('defers loading @typescript-eslint/parser until a flatConfig is read and caches all presets', () => {
     const parserLoadSpy = jest.fn();
     const fakeParser = { parseForESLint: jest.fn() };
 
@@ -104,23 +155,33 @@ describe('lazy @typescript-eslint/parser loading', () => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const isolatedPlugin = require('../src/index');
 
-      // Importing the plugin and reading non-flat exports or the flatConfigs container must not load the parser
       expect(isolatedPlugin.rules).toBeDefined();
+      expect(isolatedPlugin.configs.relaxed).toBeDefined();
       expect(isolatedPlugin.configs.recommended).toBeDefined();
+      expect(isolatedPlugin.configs.strict).toBeDefined();
       expect(isolatedPlugin.flatConfigs).toBeDefined();
-      expect(Object.keys(isolatedPlugin.flatConfigs)).toContain('recommended');
+      expect(Object.keys(isolatedPlugin.flatConfigs)).toEqual([
+        'relaxed',
+        'recommended',
+        'strict'
+      ]);
       expect(parserLoadSpy).not.toHaveBeenCalled();
 
-      // First read of flatConfigs.recommended loads the parser once
       const firstRead = isolatedPlugin.flatConfigs.recommended;
       expect(parserLoadSpy).toHaveBeenCalledTimes(1);
       expect(firstRead.languageOptions.parser).toBe(fakeParser);
 
-      // Subsequent reads return the cached reference without reloading the parser
       const secondRead = isolatedPlugin.flatConfigs.recommended;
       const defaultExportRead = isolatedPlugin.default.flatConfigs.recommended;
+      const strictRead = isolatedPlugin.flatConfigs.strict;
+      const relaxedRead = isolatedPlugin.flatConfigs.relaxed;
+
       expect(secondRead).toBe(firstRead);
       expect(defaultExportRead).toBe(firstRead);
+      expect(strictRead.languageOptions.parser).toBe(fakeParser);
+      expect(relaxedRead.languageOptions.parser).toBe(fakeParser);
+      expect(isolatedPlugin.flatConfigs.strict).toBe(strictRead);
+      expect(isolatedPlugin.flatConfigs.relaxed).toBe(relaxedRead);
       expect(parserLoadSpy).toHaveBeenCalledTimes(1);
     });
   });
@@ -133,11 +194,13 @@ describe('lazy @typescript-eslint/parser loading', () => {
 
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const isolatedPlugin = require('../src/index');
-      const recommended = isolatedPlugin.flatConfigs.recommended;
 
-      expect(recommended).toBeDefined();
-      expect(recommended.languageOptions.parser).toBeUndefined();
-      expect(isolatedPlugin.flatConfigs.recommended).toBe(recommended);
+      for (const preset of PRESET_NAMES) {
+        const flatPreset = isolatedPlugin.flatConfigs[preset];
+        expect(flatPreset).toBeDefined();
+        expect(flatPreset.languageOptions.parser).toBeUndefined();
+        expect(isolatedPlugin.flatConfigs[preset]).toBe(flatPreset);
+      }
     });
   });
 });

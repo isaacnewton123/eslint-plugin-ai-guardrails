@@ -118,6 +118,7 @@ import aiGuardrails from 'eslint-plugin-ai-guardrails';
 
 export default [
   aiGuardrails.flatConfigs.recommended
+  // Also available: aiGuardrails.flatConfigs.relaxed, aiGuardrails.flatConfigs.strict
 ];
 ```
 
@@ -132,16 +133,21 @@ export default [
 }
 ```
 
+Available presets for both ESLint v9 (`flatConfigs`) and ESLint v8 (`extends`):
+- `relaxed`: softer line limits (`500`/`80`) with all rules at `warn`
+- `recommended`: balanced defaults (`300`/`50`, `no-orphan-todos` as `error`)
+- `strict`: tighter limits (`200`/`30`), required TODO deadlines, and all rules at `error`
+
 ---
 
 ## Rules
 
-| Rule | Default | Type | Description |
-|------|---------|------|-------------|
-| [`max-file-lines`](docs/rules/max-file-lines.md) | `warn` | suggestion | Prevent files from exceeding 300 lines |
-| [`max-function-lines`](docs/rules/max-function-lines.md) | `warn` | suggestion | Prevent functions/methods from exceeding 50 lines |
-| [`no-orphan-todos`](docs/rules/no-orphan-todos.md) | `error` | problem | Require `TODO`/`FIXME`/`HACK` to include a tracking reference |
-| [`no-ai-obvious-comments`](docs/rules/no-ai-obvious-comments.md) | `warn` | suggestion | Enforce strict comment density, length, and quality constraints |
+| Rule | Default | Type | Suggestions | Description |
+|------|---------|------|-------------|-------------|
+| [`max-file-lines`](docs/rules/max-file-lines.md) | `warn` | suggestion | No | Prevent files from exceeding 300 lines |
+| [`max-function-lines`](docs/rules/max-function-lines.md) | `warn` | suggestion | No | Prevent functions/methods from exceeding 50 lines |
+| [`no-orphan-todos`](docs/rules/no-orphan-todos.md) | `error` | problem | Yes | Require `TODO`/`FIXME`/`HACK` to include a tracking reference and catch expired deadlines |
+| [`no-ai-obvious-comments`](docs/rules/no-ai-obvious-comments.md) | `warn` | problem | Yes | Enforce configurable comment density, length, and quality constraints |
 
 ### Custom Configuration
 
