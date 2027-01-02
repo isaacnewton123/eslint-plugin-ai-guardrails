@@ -20,15 +20,28 @@ The fastest way to configure everything:
 
 ```bash
 npx eslint-plugin-ai-guardrails init
+# or using the short alias:
+npx ai-guardrails init
 ```
 
-This smart automation CLI will:
-- Detect your framework automatically (Vite, Next.js, Elysia, NestJS, etc.)
-- Completely configure your project to match the AI-Guardrails standards, replacing legacy configs where necessary
-- Add strict `lint`, `typecheck`, and `build` scripts to your `package.json`
-- Ensure all required dev dependencies are installed
-- Auto-generate strict AI guardrail instructions for `.windsurf`, `.cursor`, `.agents`, and `.kiro`
-- Provide a beautiful, interactive terminal experience to guide you through the process
+By default, `init` runs in **non-destructive safe mode**:
+
+- Detects your framework (**Vite**, **Next.js**, **Elysia** via the `elysia` dependency, or **Generic**) and package manager (`npm`, `pnpm`, `yarn`, or `bun`) automatically
+- Displays the detected framework and exact files affected before prompting
+- Creates only missing config files and preserves existing `vite.config.ts`, `tsconfig*.json`, `eslint.config.{js,mjs}`, legacy `.eslintrc*`, and AI rule files, printing copy-paste integration snippets for manual merges
+- Adds only missing `package.json` scripts (using your detected package manager and `--max-warnings 0` for `lint`), preserving all existing script keys
+- Installs missing devDependencies and generates AI guardrail instructions for `.windsurf`, `.cursor`, `.agents`, and `.kiro`
+
+### CLI Options
+
+| Flag | Description |
+|------|-------------|
+| `-y`, `--yes` | Skip interactive confirmation prompt (for CI/non-interactive shells) |
+| `--dry-run` | Preview planned changes without modifying files or installing packages |
+| `--force` | Back up existing target files to `.bak` and overwrite them (also backs up and removes legacy `.eslintrc*`) |
+| `--skip-ai-rules` | Skip generating AI assistant rule files |
+| `--skip-install` | Skip installing missing devDependencies |
+| `-h`, `--help` | Show CLI usage and flag help |
 
 ---
 
