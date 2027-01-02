@@ -48,3 +48,7 @@ Route every CLI filesystem operation through `resolveSafePath()` and its compani
 
 - **Positive**: Strong defense-in-depth against path traversal and symlink-escape attacks during `init`, covered by `tests/cli-safe-fs.test.ts`.
 - **Trade-off**: Workspaces that intentionally symlink generated config files cannot be overwritten in place by `init` and will receive an explicit `Refusing to follow symbolic link` error.
+
+## Addendum (2027-01-02)
+
+**Scoped read-only exception for monorepo package-manager detection**: `detectPackageManager()` in `src/cli/package-manager.ts` (`L75-L91`, added in PR #30) walks ancestor directories upward from `cwd` until it encounters a `.git` entry or reaches the filesystem root. In each visited directory, it performs read-only checks—reading `package.json` solely to parse the `packageManager` field and calling `fs.lstatSync()` to check for lockfile entries (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb`, `package-lock.json`)—without `resolveSafePath()` confinement. All CLI writes, `.bak` backups, file removals, and project configuration reads remain strictly confined to `cwd` with symlink rejection via `resolveSafePath()` in `src/cli/utils.ts`.

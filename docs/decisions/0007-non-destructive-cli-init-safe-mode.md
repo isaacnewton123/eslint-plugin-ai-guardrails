@@ -56,3 +56,7 @@ Split `ai-guardrails init` into a pure planning phase (`buildInitPlan` in `src/c
 - **Positive**: Developers can safely evaluate `init` on existing repositories using `--dry-run` or default safe mode without losing custom configs.
 - **Positive**: Separating planning from execution makes CLI behavior straightforward to unit-test (`tests/cli-init.test.ts`).
 - **Trade-off**: Users with existing `eslint.config.*` or `vite.config.ts` files must either apply the printed snippet manually or explicitly opt into `--force`.
+
+## Addendum (2027-01-02)
+
+See [ADR-0011](0011-ai-tool-detection-marker-merge-and-preset-sync.md) for a targeted refinement to AI rule file handling in default safe mode: shared Markdown instruction files (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`) are updated via idempotent marker-delimited merging (`<!-- ai-guardrails:start -->` / `<!-- ai-guardrails:end -->`) with a `.bak` backup created before writing, rather than being skipped unconditionally. See also [ADR-0009](0009-cli-v2-ast-config-merge-and-sync.md) for subsequent CLI v2 AST-based merging of `eslint.config.*` files and managed markers in dedicated AI rule files.
