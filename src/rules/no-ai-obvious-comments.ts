@@ -1,20 +1,13 @@
 import { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { resolveSourceCode } from './utils/source-code';
-
-type AstChild =
-  | TSESTree.Node
-  | TSESTree.Node[]
-  | string
-  | number
-  | boolean
-  | null
-  | undefined;
-
-const isAstNode = (value: AstChild): value is TSESTree.Node =>
-  typeof value === 'object' &&
-  value !== null &&
-  !Array.isArray(value) &&
-  'type' in value;
+import {
+  type StatementTokenState,
+  type VisitorKeysMap,
+  extractWords,
+  hasTokenOverlap,
+  isFunctionNode,
+  isIncrementLikeStatement
+} from './utils/comment-ast';
 
 type MessageIds =
   | 'densityLimit'
@@ -29,94 +22,25 @@ type Options = [];
 const TRIGGER_WORDS = ['set', 'assign', 'increase', 'increment', 'decrease', 'decrement', 'counter'];
 const COMMENTED_CODE_REGEX = /(?:const|let|var|function|class|interface|type|import|export)\s+\w+|(?:=>)|(?:===|!==)/i;
 
-const extractWords = (input: string): string[] =>
-  input
-    .toLowerCase()
-    .replace(/[^a-z0-9_]+/gu, ' ')
-    .split(/\s+/u)
-    .filter(Boolean);
+interface CommentBlock {
+  comments: TSESTree.Comment[];
+  startLine: number;
+  endLine: number;
+  loc: TSESTree.SourceLocation;
+}
 
-const collectIdentifiersAndStrings = (node: TSESTree.Node): Set<string> => {
-  const values = new Set<string>();
-  const stack: TSESTree.Node[] = [node];
-
-  while (stack.length > 0) {
-    const current = stack.pop();
-    if (!current) continue;
-
-    if (current.type === 'Identifier') {
-      values.add(current.name.toLowerCase());
-    }
-
-    if (current.type === 'Literal' && typeof current.value === 'string') {
-      for (const word of extractWords(current.value)) {
-        values.add(word);
-      }
-    }
-
-    const record = current as unknown as Record<string, AstChild>;
-    for (const key of Object.keys(record)) {
-      if (key === 'parent') continue;
-      const value = record[key];
-      if (Array.isArray(value)) {
-        for (const item of value) {
-          if (isAstNode(item)) stack.push(item);
-        }
-      } else if (isAstNode(value)) {
-        stack.push(value);
-      }
-    }
-  }
-
-  return values;
-};
-
-const isIncrementLikeStatement = (statement: TSESTree.Statement): boolean => {
-  if (statement.type !== 'ExpressionStatement') return false;
-  const expression = statement.expression;
-  return (
-    expression.type === 'UpdateExpression' ||
-    (expression.type === 'AssignmentExpression' &&
-      expression.operator === '+=' &&
-      expression.right.type === 'Literal' &&
-      expression.right.value === 1)
-  );
-};
-
-const isFunctionNode = (node: TSESTree.Node | null | undefined): boolean => {
-  if (!node) return false;
-  if (
-    node.type === 'FunctionDeclaration' ||
-    node.type === 'FunctionExpression' ||
-    node.type === 'ArrowFunctionExpression'
-  ) {
-    return true;
-  }
-  if (node.type === 'VariableDeclaration') {
-    return node.declarations.some((d) => d.init && isFunctionNode(d.init));
-  }
-  if (node.type === 'ExportNamedDeclaration') {
-    return isFunctionNode(node.declaration);
-  }
-  if (node.type === 'ExportDefaultDeclaration') {
-    return isFunctionNode(node.declaration);
-  }
-  return false;
-};
-
-type CommentBlock = { comments: TSESTree.Comment[]; startLine: number; endLine: number };
 type RuleContext = TSESLint.RuleContext<MessageIds, Options>;
 
-const makeBlock = (comments: TSESTree.Comment[]): CommentBlock => ({
-  comments,
-  startLine: comments[0].loc.start.line,
-  endLine: comments[comments.length - 1].loc.end.line
-});
-
-const getBlockLoc = (block: CommentBlock) => ({
-  start: block.comments[0].loc.start,
-  end: block.comments[block.comments.length - 1].loc.end
-});
+const makeBlock = (comments: TSESTree.Comment[]): CommentBlock => {
+  const first = comments[0];
+  const last = comments[comments.length - 1];
+  return {
+    comments,
+    startLine: first.loc.start.line,
+    endLine: last.loc.end.line,
+    loc: { start: first.loc.start, end: last.loc.end }
+  };
+};
 
 const collectCommentLinesAndReportCode = (
   allComments: TSESTree.Comment[],
@@ -200,52 +124,55 @@ const groupCommentBlocks = (allComments: TSESTree.Comment[], lines: string[]): C
 
 const reportVerticalLimit = (
   block: CommentBlock,
+  isOutsidePrevStatement: boolean,
   nextStatement: TSESTree.ProgramStatement | undefined,
   context: RuleContext
 ): void => {
   const blockLineCount = block.endLine - block.startLine + 1;
-  const isDocstring = isFunctionNode(nextStatement);
+  const isDocstring = isOutsidePrevStatement && isFunctionNode(nextStatement);
 
   if (isDocstring && blockLineCount > 10) {
-    context.report({ loc: getBlockLoc(block), messageId: 'verticalLimitDocstring', data: { lines: blockLineCount } });
+    context.report({ loc: block.loc, messageId: 'verticalLimitDocstring', data: { lines: blockLineCount } });
   } else if (!isDocstring && blockLineCount > 3) {
-    context.report({ loc: getBlockLoc(block), messageId: 'verticalLimitInline', data: { lines: blockLineCount } });
+    context.report({ loc: block.loc, messageId: 'verticalLimitInline', data: { lines: blockLineCount } });
   }
-};
-
-const isAdjacentToStatement = (lines: string[], blockEndLine: number, stmtStartLine: number): boolean => {
-  for (let i = blockEndLine + 1; i < stmtStartLine; i++) {
-    if (lines[i - 1].trim() === '') return false;
-  }
-  return true;
 };
 
 const reportObviousComment = (
   block: CommentBlock,
+  isOutsidePrevStatement: boolean,
   nextStatement: TSESTree.ProgramStatement | undefined,
-  lines: string[],
+  statementTokenCache: Map<TSESTree.Node, StatementTokenState>,
+  visitorKeys: VisitorKeysMap | undefined,
   context: RuleContext
 ): void => {
-  if (!nextStatement || !nextStatement.loc) return;
-  if (!isAdjacentToStatement(lines, block.endLine, nextStatement.loc.start.line)) return;
+  if (
+    !isOutsidePrevStatement ||
+    !nextStatement?.loc ||
+    nextStatement.loc.start.line !== block.endLine + 1
+  ) {
+    return;
+  }
 
   const combinedCommentText = block.comments.map((c) => c.value).join(' ');
   const commentWords = new Set(extractWords(combinedCommentText));
   if (commentWords.size === 0) return;
 
-  const statementTokens = collectIdentifiersAndStrings(nextStatement);
-  let overlap = 0;
-  for (const word of commentWords) {
-    if (statementTokens.has(word)) overlap++;
-  }
-
-  const hasTriggerWords = TRIGGER_WORDS.some((word) => commentWords.has(word));
   const obviousIncrementComment =
     isIncrementLikeStatement(nextStatement) &&
     (commentWords.has('increase') || commentWords.has('increment') || commentWords.has('counter'));
 
-  if (obviousIncrementComment || (overlap >= 1 && (hasTriggerWords || commentWords.size <= 6))) {
-    context.report({ loc: getBlockLoc(block), messageId: 'obviousComment' });
+  if (obviousIncrementComment) {
+    context.report({ loc: block.loc, messageId: 'obviousComment' });
+    return;
+  }
+
+  const hasTriggerWords = TRIGGER_WORDS.some((word) => commentWords.has(word));
+  if (
+    (hasTriggerWords || commentWords.size <= 6) &&
+    hasTokenOverlap(nextStatement, commentWords, statementTokenCache, visitorKeys)
+  ) {
+    context.report({ loc: block.loc, messageId: 'obviousComment' });
   }
 };
 
@@ -280,13 +207,32 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
 
         const blocks = groupCommentBlocks(allComments, lines);
         const statements = program.body;
+        const visitorKeys = sourceCode.visitorKeys as VisitorKeysMap | undefined;
+        const statementTokenCache = new Map<TSESTree.Node, StatementTokenState>();
+        let stmtIndex = 0;
 
         for (const block of blocks) {
-          const nextStatement = statements.find(
-            (stmt) => stmt.loc && stmt.loc.start.line > block.endLine
+          while (
+            stmtIndex < statements.length &&
+            (!statements[stmtIndex].loc || statements[stmtIndex].loc.start.line <= block.endLine)
+          ) {
+            stmtIndex += 1;
+          }
+
+          const nextStatement = stmtIndex < statements.length ? statements[stmtIndex] : undefined;
+          const prevStatement = stmtIndex > 0 ? statements[stmtIndex - 1] : undefined;
+          const isOutsidePrevStatement =
+            !prevStatement?.loc || block.endLine > prevStatement.loc.end.line;
+
+          reportVerticalLimit(block, isOutsidePrevStatement, nextStatement, context);
+          reportObviousComment(
+            block,
+            isOutsidePrevStatement,
+            nextStatement,
+            statementTokenCache,
+            visitorKeys,
+            context
           );
-          reportVerticalLimit(block, nextStatement, context);
-          reportObviousComment(block, nextStatement, lines, context);
         }
       }
     };

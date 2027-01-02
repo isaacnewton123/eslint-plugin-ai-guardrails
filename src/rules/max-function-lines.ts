@@ -1,4 +1,5 @@
 import { TSESLint, TSESTree } from '@typescript-eslint/utils';
+import { createEffectiveLineCounter, type EffectiveLineCounter } from './utils/effective-lines';
 import { resolveSourceCode } from './utils/source-code';
 
 type Options = [
@@ -17,40 +18,6 @@ const defaultOptions = {
   skipBlankLines: true,
   skipComments: true,
   skipSingleLine: false
-};
-
-const countEffectiveLines = (
-  sourceCode: TSESLint.SourceCode,
-  startLine: number,
-  endLine: number,
-  skipBlankLines: boolean,
-  skipComments: boolean
-): number => {
-  const ignored = new Set<number>();
-  const lines = sourceCode.getText().split(/\r?\n/u);
-
-  if (skipBlankLines) {
-    for (let line = startLine; line <= endLine; line += 1) {
-      if ((lines[line - 1] ?? '').trim() === '') {
-        ignored.add(line);
-      }
-    }
-  }
-
-  if (skipComments) {
-    for (const comment of sourceCode.getAllComments()) {
-      if (!comment.loc) {
-        continue;
-      }
-      const commentStart = Math.max(startLine, comment.loc.start.line);
-      const commentEnd = Math.min(endLine, comment.loc.end.line);
-      for (let line = commentStart; line <= commentEnd; line += 1) {
-        ignored.add(line);
-      }
-    }
-  }
-
-  return endLine - startLine + 1 - ignored.size;
 };
 
 const getFunctionName = (node: TSESTree.Node): string => {
@@ -108,6 +75,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
   create(context) {
     const sourceCode = resolveSourceCode(context);
     const options = { ...defaultOptions, ...(context.options[0] ?? {}) };
+    let lineCounter: EffectiveLineCounter | null = null;
 
     const checkFunction = (
       node: TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression
@@ -123,13 +91,18 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
         return;
       }
 
-      const actual = countEffectiveLines(
-        sourceCode,
-        startLine,
-        endLine,
-        options.skipBlankLines,
-        options.skipComments
-      );
+      if (rawLineCount <= options.max) {
+        return;
+      }
+
+      const actual =
+        !options.skipBlankLines && !options.skipComments
+          ? rawLineCount
+          : (lineCounter ??= createEffectiveLineCounter(
+              sourceCode,
+              options.skipBlankLines,
+              options.skipComments
+            ))(startLine, endLine);
 
       if (actual > options.max) {
         context.report({

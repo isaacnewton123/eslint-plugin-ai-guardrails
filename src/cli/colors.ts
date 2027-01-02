@@ -1,5 +1,4 @@
 export const c = {
-  reset: '\x1b[0m',
   green: (m: string) => `\x1b[32m${m}\x1b[0m`,
   yellow: (m: string) => `\x1b[33m${m}\x1b[0m`,
   cyan: (m: string) => `\x1b[36m${m}\x1b[0m`,
