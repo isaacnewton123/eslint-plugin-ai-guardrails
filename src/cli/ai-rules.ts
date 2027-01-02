@@ -3,6 +3,7 @@ import { PRESET_RULES, type PresetName } from '../configs/presets';
 import { c } from './colors';
 import { backupFile, fileExists, readText, resolveSafePath, writeText } from './utils';
 
+/** Supported AI assistant identifiers for CLI rule generation. */
 export const VALID_AI_TOOLS = [
   'agents',
   'claude',
@@ -11,16 +12,23 @@ export const VALID_AI_TOOLS = [
   'windsurf',
   'kiro'
 ] as const;
+/** Union of supported AI assistant tool identifiers. */
 export type AiToolId = (typeof VALID_AI_TOOLS)[number];
 
+/** Backward-compatible alias for supported AI rule platform identifiers. */
 export const VALID_AI_RULE_PLATFORMS = VALID_AI_TOOLS;
+/** Backward-compatible alias for AI rule platform IDs. */
 export type AiRulePlatformId = AiToolId;
 
+/** Opening HTML comment marker for managed guardrail sections. */
 export const AI_GUARDRAILS_START_MARKER = '<!-- ai-guardrails:start -->';
+/** Closing HTML comment marker for managed guardrail sections. */
 export const AI_GUARDRAILS_END_MARKER = '<!-- ai-guardrails:end -->';
 
+/** Indicates how target AI tools were chosen for an init run. */
 export type AiToolsSource = 'explicit' | 'detected' | 'fallback';
 
+/** Planned file action for one generated or merged AI rule file. */
 export type AiRuleFileAction = {
   path: string;
   action: 'create' | 'merge' | 'overwrite' | 'skip';
@@ -99,6 +107,7 @@ const getPresetThresholds = (preset: PresetName) => {
   };
 };
 
+/** Renders Markdown AI guardrail instructions synced to the given preset. */
 export const renderAiInstruction = (preset: PresetName = 'recommended'): string => {
   const { maxFileLines, maxFunctionLines, requireTodoDate, requireTodoReference } =
     getPresetThresholds(preset);
@@ -128,9 +137,11 @@ export const renderAiInstruction = (preset: PresetName = 'recommended'): string 
   ].join('\n');
 };
 
+/** Wraps guardrail instructions in managed start/end HTML comment markers. */
 export const wrapGuardrailsBlock = (instruction: string): string =>
   `${AI_GUARDRAILS_START_MARKER}\n${instruction.trim()}\n${AI_GUARDRAILS_END_MARKER}`;
 
+/** Appends or replaces the managed guardrails section in a shared file. */
 export const mergeGuardrailsSection = (existing: string, instruction: string): string => {
   const block = wrapGuardrailsBlock(instruction);
   const startIdx = existing.indexOf(AI_GUARDRAILS_START_MARKER);
@@ -162,6 +173,7 @@ const dirExists = (cwd: string, targetPath: string): boolean => {
   }
 };
 
+/** Auto-detects active AI tools from repo markers, falling back to agents. */
 export const detectAiTools = (
   cwd: string
 ): { tools: AiToolId[]; source: 'detected' | 'fallback' } => {
@@ -186,6 +198,7 @@ export const detectAiTools = (
   return { tools: detected, source: 'detected' };
 };
 
+/** Options controlling overwrite behavior and targets for AI rule files. */
 export type GenerateAiRulesOptions = {
   force?: boolean;
   tools?: readonly AiToolId[];
@@ -193,6 +206,7 @@ export type GenerateAiRulesOptions = {
   preset?: PresetName;
 };
 
+/** Planned AI tools selection and file actions for an init run. */
 export type PlannedAiRules = {
   tools: AiToolId[];
   source: AiToolsSource;
@@ -248,6 +262,7 @@ const planToolAction = (
   };
 };
 
+/** Computes planned create, merge, overwrite, or skip AI rule file actions. */
 export const planAiRuleActions = (
   cwd: string,
   options: GenerateAiRulesOptions = {}
@@ -269,6 +284,7 @@ export const planAiRuleActions = (
   };
 };
 
+/** Executes planned AI rule file actions, creating backups before updates. */
 export const applyAiRuleActions = (cwd: string, actions: readonly AiRuleFileAction[]): void => {
   console.log(c.cyan('\n🤖 Configuring AI assistant guardrails...'));
 
@@ -297,6 +313,7 @@ export const applyAiRuleActions = (cwd: string, actions: readonly AiRuleFileActi
   }
 };
 
+/** Plans and writes AI guardrail instruction files for selected tools. */
 export const generateAiRules = (cwd: string, options: GenerateAiRulesOptions = {}): void => {
   const planned = planAiRuleActions(cwd, options);
   applyAiRuleActions(cwd, planned.actions);

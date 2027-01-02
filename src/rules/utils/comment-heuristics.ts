@@ -22,6 +22,7 @@ const TODO_MARKER_REGEX = /(?<![A-Za-z0-9_])(?:TODO|FIXME|HACK)(?![A-Za-z0-9_])/
 const TRACKING_REF_REGEX =
   /https?:\/\/\S+|#[0-9]+|\b[A-Z][A-Z0-9]+-[0-9]+\b|\b\d{4}-\d{2}-\d{2}\b|\(@[A-Za-z][A-Za-z0-9_-]*\)/u;
 
+/** Detects whether comment text looks like commented-out code. */
 export const isCommentedOutCode = (commentValue: string): boolean => {
   const trimmed = commentValue.trim();
   if (trimmed.startsWith('eslint-') || trimmed.startsWith('@ts-')) {
@@ -30,9 +31,11 @@ export const isCommentedOutCode = (commentValue: string): boolean => {
   return CODE_PATTERNS.some((pattern) => pattern.test(commentValue));
 };
 
+/** Checks whether a line contains a tracked task marker with a reference. */
 export const isTrackedTodoLine = (lineStr: string): boolean =>
   TODO_MARKER_REGEX.test(lineStr) && TRACKING_REF_REGEX.test(lineStr);
 
+/** Returns true when a comment block is a single JSDoc block comment. */
 export const isJsDocBlock = (block: CommentBlock): boolean =>
   block.comments.length === 1 &&
   block.comments[0].type === 'Block' &&

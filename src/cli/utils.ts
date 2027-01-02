@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { c } from './colors';
 import type { JsonValue } from './json';
 
+/** Minimal shape of a project package.json manifest read by the CLI. */
 export type PackageJson = {
   scripts?: Record<string, string>;
   devDependencies?: Record<string, string>;
@@ -11,12 +12,14 @@ export type PackageJson = {
   [key: string]: JsonValue | undefined;
 };
 
+/** Framework detection flags inferred from package.json and lockfiles. */
 export type DetectedProject = {
   isVite: boolean;
   isNext: boolean;
   isElysia: boolean;
 };
 
+/** Supported Node.js package managers detected by the CLI. */
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 
 const isPathInside = (root: string, candidate: string): boolean => {
@@ -24,10 +27,17 @@ const isPathInside = (root: string, candidate: string): boolean => {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 };
 
+const splitRelSegments = (relPath: string): string[] =>
+  relPath.split(path.sep).filter((segment) => segment.length > 0 && segment !== '.');
+
+const failPath = (msg: string, root: string, cur: string, rel: string): never => {
+  throw new Error(`${msg}: ${path.relative(root, cur) || rel}`);
+};
+
 const assertSafePathSegments = (rootReal: string, relPath: string): void => {
-  const segments = relPath
-    .split(path.sep)
-    .filter((segment) => segment.length > 0 && segment !== '.');
+  // Walk segment-by-segment with lstatSync so symlinks cannot escape rootReal
+  // before reaching the target path.
+  const segments = splitRelSegments(relPath);
   let current = rootReal;
   for (let i = 0; i < segments.length; i += 1) {
     current = path.join(current, segments[i]);
@@ -36,32 +46,28 @@ const assertSafePathSegments = (rootReal: string, relPath: string): void => {
     try {
       stat = fs.lstatSync(current);
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-        break;
-      }
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') break;
       throw err;
     }
 
     if (stat.isSymbolicLink()) {
-      const offendingRel = path.relative(rootReal, current) || relPath;
-      throw new Error(`Refusing to follow symbolic link: ${offendingRel}`);
+      failPath('Refusing to follow symbolic link', rootReal, current, relPath);
     }
 
     if (!isLast && !stat.isDirectory()) {
-      const offendingRel = path.relative(rootReal, current) || relPath;
-      throw new Error(`Expected directory along path: ${offendingRel}`);
+      failPath('Expected directory along path', rootReal, current, relPath);
     }
 
     if (stat.isDirectory()) {
       const currentReal = fs.realpathSync(current);
       if (!isPathInside(rootReal, currentReal)) {
-        const offendingRel = path.relative(rootReal, current) || relPath;
-        throw new Error(`Refusing to access path outside workspace: ${offendingRel}`);
+        failPath('Refusing to access path outside workspace', rootReal, current, relPath);
       }
     }
   }
 };
 
+/** Resolves and confines a target path strictly inside the workspace root. */
 export const resolveSafePath = (
   cwd: string,
   targetPath: string
@@ -98,10 +104,7 @@ export const resolveSafePath = (
 };
 
 const ensureSafeParentDir = (rootReal: string, relPath: string): void => {
-  const segments = relPath
-    .split(path.sep)
-    .filter((segment) => segment.length > 0 && segment !== '.');
-  const dirSegments = segments.slice(0, -1);
+  const dirSegments = splitRelSegments(relPath).slice(0, -1);
   let current = rootReal;
 
   for (const segment of dirSegments) {
@@ -117,28 +120,28 @@ const ensureSafeParentDir = (rootReal: string, relPath: string): void => {
 
     if (!stat) {
       fs.mkdirSync(current);
+      // Re-lstat after mkdirSync to catch TOCTOU swaps with symlinks.
       stat = fs.lstatSync(current);
     }
 
     if (stat.isSymbolicLink()) {
-      const offendingRel = path.relative(rootReal, current) || relPath;
-      throw new Error(`Refusing to follow symbolic link: ${offendingRel}`);
+      failPath('Refusing to follow symbolic link', rootReal, current, relPath);
     }
 
     if (!stat.isDirectory()) {
-      const offendingRel = path.relative(rootReal, current) || relPath;
-      throw new Error(`Expected directory along path: ${offendingRel}`);
+      failPath('Expected directory along path', rootReal, current, relPath);
     }
   }
 
+  // Verify the final parent resolves inside rootReal against TOCTOU races.
   const parentReal = fs.realpathSync(current);
   if (!isPathInside(rootReal, parentReal)) {
-    const offendingRel = path.relative(rootReal, current) || relPath;
-    throw new Error(`Refusing to access path outside workspace: ${offendingRel}`);
+    failPath('Refusing to access path outside workspace', rootReal, current, relPath);
   }
 };
 
 const readFileNoFollow = (safePath: string, relPath: string): string => {
+  // Fall back to 0 on Windows where O_NOFOLLOW is undefined; lstat guards it.
   const noFollow = fs.constants.O_NOFOLLOW ?? 0;
   let fd: number;
   try {
@@ -157,33 +160,34 @@ const readFileNoFollow = (safePath: string, relPath: string): string => {
   }
 };
 
+/** Reads a UTF-8 file inside cwd while refusing symbolic links. */
 export const readText = (cwd: string, targetPath: string): string => {
   const { safePath, relPath } = resolveSafePath(cwd, targetPath);
   return readFileNoFollow(safePath, relPath);
 };
 
-export const readJsonStrict = <T>(cwd: string, targetPath: string): T => {
-  const { safePath, relPath } = resolveSafePath(cwd, targetPath);
-  return JSON.parse(readFileNoFollow(safePath, relPath)) as T;
-};
+/** Parses a confined workspace JSON file, throwing on missing or bad JSON. */
+export const readJsonStrict = <T>(cwd: string, targetPath: string): T =>
+  JSON.parse(readText(cwd, targetPath)) as T;
 
+/** Parses a workspace JSON file safely, returning null if missing/invalid. */
 export const readJson = <T>(cwd: string, targetPath: string): T | null => {
   const { safePath, relPath } = resolveSafePath(cwd, targetPath);
   try {
     return JSON.parse(readFileNoFollow(safePath, relPath)) as T;
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT' || err instanceof SyntaxError) {
-      return null;
-    }
+    if (code === 'ENOENT' || err instanceof SyntaxError) return null;
     throw err;
   }
 };
 
+/** Writes UTF-8 content inside cwd, creating safe parents without symlinks. */
 export const writeText = (cwd: string, targetPath: string, content: string): void => {
   const { rootReal, safePath, relPath } = resolveSafePath(cwd, targetPath);
   ensureSafeParentDir(rootReal, relPath);
 
+  // O_NOFOLLOW blocks symlink races on POSIX; Windows falls back to 0.
   const noFollow = fs.constants.O_NOFOLLOW ?? 0;
   const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | noFollow;
   let fd: number;
@@ -203,10 +207,12 @@ export const writeText = (cwd: string, targetPath: string, content: string): voi
   }
 };
 
+/** Serializes a JSON payload with two-space indentation safely inside cwd. */
 export const writeJson = (cwd: string, targetPath: string, value: JsonValue): void => {
   writeText(cwd, targetPath, `${JSON.stringify(value, null, 2)}\n`);
 };
 
+/** Checks whether a confined workspace path exists without following links. */
 export const fileExists = (cwd: string, targetPath: string): boolean => {
   const { safePath } = resolveSafePath(cwd, targetPath);
   try {
@@ -220,6 +226,7 @@ export const fileExists = (cwd: string, targetPath: string): boolean => {
   }
 };
 
+/** Deletes a confined non-symlink workspace file if it currently exists. */
 export const removeFileIfExists = (cwd: string, targetPath: string): void => {
   const { rootReal, safePath, relPath } = resolveSafePath(cwd, targetPath);
   let stat: fs.Stats;
@@ -244,16 +251,16 @@ export const removeFileIfExists = (cwd: string, targetPath: string): void => {
   fs.unlinkSync(safePath);
 };
 
+/** Copies an existing confined file to a `.bak` sibling before overwriting. */
 export const backupFile = (cwd: string, targetPath: string): string | null => {
-  if (!fileExists(cwd, targetPath)) {
-    return null;
-  }
+  if (!fileExists(cwd, targetPath)) return null;
   const backupPath = `${targetPath}.bak`;
   const content = readText(cwd, targetPath);
   writeText(cwd, backupPath, content);
   return backupPath;
 };
 
+/** Infers whether the workspace uses Vite, Next.js, or Elysia/Bun. */
 export const detectProject = (cwd: string, pkg: PackageJson): DetectedProject => {
   const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
   return {
@@ -263,6 +270,7 @@ export const detectProject = (cwd: string, pkg: PackageJson): DetectedProject =>
   };
 };
 
+/** Detects the active workspace package manager from lockfile presence. */
 export const detectPackageManager = (cwd: string): PackageManager => {
   if (fileExists(cwd, 'pnpm-lock.yaml')) return 'pnpm';
   if (fileExists(cwd, 'yarn.lock')) return 'yarn';
@@ -296,12 +304,14 @@ const BASE_REQUIRED_DEV_DEPS = [
   'typescript-eslint'
 ];
 
+/** Returns required devDependencies not yet listed in package.json. */
 export const getMissingDeps = (pkg: PackageJson, additionalDevDeps: string[] = []): string[] => {
   const required = [...BASE_REQUIRED_DEV_DEPS, ...additionalDevDeps];
   const installed = getInstalledDeps(pkg);
   return required.filter((name) => !installed.has(name));
 };
 
+/** Builds CLI arguments to install devDependencies for a package manager. */
 export const getInstallArgs = (pm: PackageManager, missing: string[]): string[] => {
   const installArgsByPm: Record<PackageManager, string[]> = {
     npm: ['install', '--save-dev', ...missing],
@@ -312,11 +322,13 @@ export const getInstallArgs = (pm: PackageManager, missing: string[]): string[] 
   return installArgsByPm[pm];
 };
 
+/** Formats a printable install command for missing dependencies, or null. */
 export const formatInstallCommand = (pm: PackageManager, missing: string[]): string | null => {
   if (missing.length === 0) return null;
   return `${pm} ${getInstallArgs(pm, missing).join(' ')}`;
 };
 
+/** Installs missing peer and framework devDependencies via the detected PM. */
 export const ensureDeps = (
   cwd: string,
   pkg: PackageJson,

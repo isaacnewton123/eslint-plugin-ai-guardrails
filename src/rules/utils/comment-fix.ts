@@ -24,6 +24,7 @@ const getStandaloneRemovalRange = (
   return [start, end];
 };
 
+/** Computes the exact character range to delete a comment block cleanly. */
 export const getCommentRemovalRange = (
   sourceCode: TSESLint.SourceCode,
   comments: readonly TSESTree.Comment[]
@@ -59,6 +60,7 @@ export const getCommentRemovalRange = (
   return [first.range[0], last.range[1]];
 };
 
+/** Returns the character offset right after a matched task-marker keyword. */
 export const getTodoInsertPosition = (
   comment: TSESTree.Comment,
   matchIndex: number,

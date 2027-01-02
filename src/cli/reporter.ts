@@ -58,6 +58,7 @@ const logDepsAction = (plan: InitPlan, options: CliOptions): void => {
   }
 };
 
+/** Prints a colorized summary of detected settings and planned CLI actions. */
 export const printPlanSummary = (plan: InitPlan, options: CliOptions): void => {
   const mode = options.dryRun ? 'dry-run' : options.force ? 'force' : 'safe (non-destructive)';
   console.log(c.cyan(`Detected framework: ${plan.frameworkLabel}`));
@@ -87,6 +88,7 @@ export const printPlanSummary = (plan: InitPlan, options: CliOptions): void => {
   console.log('');
 };
 
+/** Prints follow-up manual integration snippets for skipped existing files. */
 export const printManualHints = (plan: InitPlan): void => {
   const skippedFiles = plan.files.filter((f) => f.action === 'skip');
   const skippedScripts = plan.scripts.filter((s) => s.action === 'skip');

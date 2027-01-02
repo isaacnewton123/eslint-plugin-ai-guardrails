@@ -23,6 +23,7 @@ import {
   getMissingDeps
 } from './utils';
 
+/** Legacy ESLint v8 configuration filenames checked during migration. */
 export const LEGACY_ESLINT_FILES = [
   '.eslintrc',
   '.eslintrc.json',
@@ -32,6 +33,7 @@ export const LEGACY_ESLINT_FILES = [
   '.eslintrc.yml'
 ];
 
+/** Planned create, overwrite, or skip operation for a workspace file. */
 export type FileAction = {
   path: string;
   action: 'create' | 'merge' | 'overwrite' | 'skip';
@@ -41,12 +43,14 @@ export type FileAction = {
   skipReason?: string;
 };
 
+/** Planned removal or preservation action for a legacy ESLint config file. */
 export type RemoveAction = {
   path: string;
   action: 'remove' | 'skip';
   backupPath?: string;
 };
 
+/** Planned addition, overwrite, or skip action for a package.json script. */
 export type ScriptAction = {
   key: string;
   value: string;
@@ -54,6 +58,7 @@ export type ScriptAction = {
   existingValue?: string;
 };
 
+/** Complete dry-run/execution plan computed before mutating a workspace. */
 export type InitPlan = {
   framework: Framework;
   frameworkLabel: string;
@@ -228,6 +233,7 @@ const planAiRules = (
   });
 };
 
+/** Computes the full non-destructive or forced initialization plan. */
 export const buildInitPlan = (cwd: string, pkg: PackageJson, options: CliOptions): InitPlan => {
   const framework = resolveFramework(cwd, pkg);
   const packageManager = detectPackageManager(cwd);
