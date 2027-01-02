@@ -56,6 +56,8 @@ For `orphanTodo` violations, this rule provides context-aware ESLint editor sugg
 
 ### ✅ Valid
 
+With default options (`requireReference` and `requireDate` omitted, `checkExpired: true`), every TODO-style comment must include **either** a tracking reference (URL, `#123` issue number, Jira/Linear ticket key such as `ENG-412`, owner tag `(@alice)`, or custom `referencePatterns` match) **or** a valid `YYYY-MM-DD` deadline. Any `YYYY-MM-DD` date that is present must not be in the past:
+
 ```ts
 // TODO: https://github.com/user/repo/issues/42
 const temp = useWorkaround();
@@ -63,10 +65,13 @@ const temp = useWorkaround();
 // FIXME #199: handle null cache state after cold start
 const cache = getOrCreateCache();
 
-// HACK(2026-08-01): temporary workaround for upstream bug
+// HACK(ENG-412): temporary workaround for upstream bug
 const result = legacyApiCall();
 
-// TODO(2027-01-15) #42: migrate to v2 API before deadline
+// HACK(2099-08-01): temporary workaround for upstream bug
+const legacy = legacyFallback();
+
+// TODO(2099-01-15) #42: migrate to v2 API before deadline
 await sendRequest();
 ```
 
@@ -82,7 +87,7 @@ const messy = buildOutput();
 // HACK quick workaround
 const patched = applyPatch();
 
-// todo: fix later (case-insensitive, still caught)
+// todo: fix later (leading lowercase tag with ':', still caught)
 return fallback();
 ```
 
@@ -90,7 +95,13 @@ return fallback();
 
 ### For most teams (default)
 
-Require a reference — every TODO should link to something trackable:
+Accept either a tracking reference or a deadline date:
+
+```json
+["error"]
+```
+
+### Require an issue reference on every TODO
 
 ```json
 ["error", { "requireReference": true }]

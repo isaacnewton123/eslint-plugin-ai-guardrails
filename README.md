@@ -212,11 +212,11 @@ This guarantees:
 
 Ready-to-copy setup guides for popular frameworks:
 
-- [Vite + React](docs/integrations.md#vite--react--typescript)
-- [Next.js](docs/integrations.md#nextjs--typescript)
+- [Vite + React](docs/integrations.md#-vite--react--typescript)
+- [Next.js](docs/integrations.md#-nextjs--typescript)
 - [NestJS](docs/integrations.md#nestjs--typescript)
 - [Express](docs/integrations.md#express--typescript)
-- [Elysia / Hono](docs/integrations.md#elysia--hono--bun--typescript)
+- [Elysia / Hono](docs/integrations.md#-elysia--hono--bun--typescript)
 - [SvelteKit](docs/integrations.md#sveltekit--typescript)
 - [Monorepos](docs/integrations.md#monorepo-turborepo--pnpm--npm-workspaces)
 
@@ -240,6 +240,7 @@ npm test
 
 See:
 
+- [Architecture Decisions (ADRs)](docs/decisions/README.md)
 - [Contributing Guide](CONTRIBUTING.md)
 - [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Changelog](CHANGELOG.md)
