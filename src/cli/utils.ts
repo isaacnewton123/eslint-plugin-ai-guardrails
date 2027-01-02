@@ -162,6 +162,11 @@ export const readText = (cwd: string, targetPath: string): string => {
   return readFileNoFollow(safePath, relPath);
 };
 
+export const readJsonStrict = <T>(cwd: string, targetPath: string): T => {
+  const { safePath, relPath } = resolveSafePath(cwd, targetPath);
+  return JSON.parse(readFileNoFollow(safePath, relPath)) as T;
+};
+
 export const readJson = <T>(cwd: string, targetPath: string): T | null => {
   const { safePath, relPath } = resolveSafePath(cwd, targetPath);
   try {
