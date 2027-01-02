@@ -1,3 +1,4 @@
+/** Returns whether CLI output should emit ANSI color escape codes. */
 export const shouldUseColor = (): boolean => {
   const noColor = process.env.NO_COLOR;
   if (noColor !== undefined && noColor !== '') {
@@ -16,6 +17,7 @@ export const shouldUseColor = (): boolean => {
 const wrap = (code: string, message: string): string =>
   shouldUseColor() ? `\x1b[${code}m${message}\x1b[0m` : message;
 
+/** ANSI terminal color and style formatters for CLI status messages. */
 export const c = {
   green: (m: string) => wrap('32', m),
   yellow: (m: string) => wrap('33', m),

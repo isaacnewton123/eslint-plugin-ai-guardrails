@@ -65,14 +65,31 @@ describe('CLI templates', () => {
 
     expect(TPLS.vite.eslintConfigJs).toContain('aiGuardrails.flatConfigs.recommended');
     expect(TPLS.vite.eslintConfigJs).toContain("import js from '@eslint/js'");
+    expect(TPLS.vite.eslintConfigJs).toContain("import path from 'node:path'");
+    expect(TPLS.vite.eslintConfigJs).toContain("import { fileURLToPath } from 'node:url'");
+    expect(TPLS.vite.eslintConfigJs).toContain(
+      'tsconfigRootDir: path.dirname(fileURLToPath(import.meta.url))'
+    );
+    expect(TPLS.vite.eslintConfigJs).not.toContain('import.meta.dirname');
+    expect(TPLS.vite.eslintConfigJs).toContain(
+      "globalIgnores(['dist', 'build', 'coverage', 'node_modules'])"
+    );
     expect(TPLS.vite.eslintConfigJs).toContain('react-refresh/only-export-components');
     expect(TPLS.vite.eslintConfigJs).toContain('./tsconfig.app.json');
     expect(TPLS.vite.eslintConfigJs).toContain('./tsconfig.node.json');
 
     expect(TPLS.nextjs.eslintConfigMjs).toContain('aiGuardrails.flatConfigs.recommended');
     expect(TPLS.nextjs.eslintConfigMjs).toContain("import js from '@eslint/js'");
+    expect(TPLS.nextjs.eslintConfigMjs).toContain("import path from 'node:path'");
+    expect(TPLS.nextjs.eslintConfigMjs).toContain("import { fileURLToPath } from 'node:url'");
+    expect(TPLS.nextjs.eslintConfigMjs).toContain(
+      'tsconfigRootDir: path.dirname(fileURLToPath(import.meta.url))'
+    );
+    expect(TPLS.nextjs.eslintConfigMjs).not.toContain('import.meta.dirname');
+    expect(TPLS.nextjs.eslintConfigMjs).toContain(
+      "globalIgnores(['.next', 'out', 'dist', 'build', 'coverage', 'node_modules'])"
+    );
     expect(TPLS.nextjs.eslintConfigMjs).toContain("project: ['./tsconfig.json']");
-    expect(TPLS.nextjs.eslintConfigMjs).toContain("'.next'");
     expect(TPLS.nextjs.eslintConfigMjs).not.toContain('./tsconfig.app.json');
     expect(TPLS.nextjs.eslintConfigMjs).not.toContain('./tsconfig.node.json');
     expect(TPLS.nextjs.eslintConfigMjs).not.toContain('react-refresh');

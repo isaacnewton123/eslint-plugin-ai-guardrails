@@ -72,6 +72,7 @@ const applyScriptActions = (cwd: string, pkg: PackageJson, plan: InitPlan): void
   console.log(c.green('Patching package.json... Done!'));
 };
 
+/** Applies planned config files, scripts, AI rules, and package installs. */
 export const executeInitPlan = (
   cwd: string,
   pkg: PackageJson,

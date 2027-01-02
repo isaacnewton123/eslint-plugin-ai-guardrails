@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** Supported Node.js package managers detected by the CLI. */
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 
 const LOCKFILE_MANAGERS: ReadonlyArray<readonly [string, PackageManager]> = [
@@ -70,6 +71,7 @@ const parseUserAgent = (userAgent: string | undefined): PackageManager | null =>
   return null;
 };
 
+/** Detects the workspace package manager from manifests, lockfiles, or env. */
 export const detectPackageManager = (cwd: string): PackageManager => {
   let current = path.resolve(cwd);
 

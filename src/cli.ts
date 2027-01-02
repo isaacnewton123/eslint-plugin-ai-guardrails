@@ -76,6 +76,7 @@ const loadProjectPackageJson = (cwd: string): PackageJson => {
   }
 };
 
+/** Runs the interactive or scripted `init` workflow inside a project root. */
 export const runInit = async (cwd: string, options: CliOptions): Promise<void> => {
   const pkg = loadProjectPackageJson(cwd);
 
