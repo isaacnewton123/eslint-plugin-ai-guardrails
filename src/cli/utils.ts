@@ -5,7 +5,6 @@ import { c } from './colors';
 import type { JsonValue } from './json';
 
 export type PackageJson = {
-  type?: string;
   scripts?: Record<string, string>;
   devDependencies?: Record<string, string>;
   dependencies?: Record<string, string>;
@@ -15,59 +14,238 @@ export type PackageJson = {
 export type DetectedProject = {
   isVite: boolean;
   isNext: boolean;
-  isNest: boolean;
   isElysia: boolean;
 };
 
-export const readJson = <T>(filePath: string): T | null => {
-  try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8')) as T;
-  } catch {
-    return null;
+const isPathInside = (root: string, candidate: string): boolean => {
+  const rel = path.relative(root, candidate);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+};
+
+export const resolveSafePath = (
+  cwd: string,
+  targetPath: string
+): { rootReal: string; safePath: string; relPath: string } => {
+  if (!targetPath || targetPath.includes('\0')) {
+    throw new Error(`Invalid target path: ${targetPath}`);
+  }
+
+  const resolvedCwd = path.resolve(cwd);
+  const rootReal = fs.realpathSync(resolvedCwd);
+  const resolvedTarget = path.resolve(resolvedCwd, targetPath);
+
+  let relPath: string;
+  if (isPathInside(resolvedCwd, resolvedTarget)) {
+    relPath = path.relative(resolvedCwd, resolvedTarget);
+  } else if (isPathInside(rootReal, resolvedTarget)) {
+    relPath = path.relative(rootReal, resolvedTarget);
+  } else {
+    throw new Error(`Refusing to access path outside workspace: ${targetPath}`);
+  }
+
+  if (!relPath) {
+    throw new Error(`Refusing to access workspace root as a file: ${targetPath}`);
+  }
+
+  const safePath = path.resolve(rootReal, relPath);
+  if (!isPathInside(rootReal, safePath)) {
+    throw new Error(`Refusing to access path outside workspace: ${relPath}`);
+  }
+
+  const segments = relPath.split(path.sep).filter((segment) => segment.length > 0 && segment !== '.');
+  let current = rootReal;
+  for (let i = 0; i < segments.length; i += 1) {
+    current = path.join(current, segments[i]);
+    const isLast = i === segments.length - 1;
+    let stat: fs.Stats;
+    try {
+      stat = fs.lstatSync(current);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        break;
+      }
+      throw err;
+    }
+
+    if (stat.isSymbolicLink()) {
+      const offendingRel = path.relative(rootReal, current) || relPath;
+      throw new Error(`Refusing to follow symbolic link: ${offendingRel}`);
+    }
+
+    if (!isLast && !stat.isDirectory()) {
+      const offendingRel = path.relative(rootReal, current) || relPath;
+      throw new Error(`Expected directory along path: ${offendingRel}`);
+    }
+
+    if (stat.isDirectory()) {
+      const currentReal = fs.realpathSync(current);
+      if (!isPathInside(rootReal, currentReal)) {
+        const offendingRel = path.relative(rootReal, current) || relPath;
+        throw new Error(`Refusing to access path outside workspace: ${offendingRel}`);
+      }
+    }
+  }
+
+  return { rootReal, safePath, relPath };
+};
+
+const ensureSafeParentDir = (rootReal: string, relPath: string): void => {
+  const segments = relPath.split(path.sep).filter((segment) => segment.length > 0 && segment !== '.');
+  const dirSegments = segments.slice(0, -1);
+  let current = rootReal;
+
+  for (const segment of dirSegments) {
+    current = path.join(current, segment);
+    let stat: fs.Stats | null = null;
+    try {
+      stat = fs.lstatSync(current);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw err;
+      }
+    }
+
+    if (!stat) {
+      fs.mkdirSync(current);
+      stat = fs.lstatSync(current);
+    }
+
+    if (stat.isSymbolicLink()) {
+      const offendingRel = path.relative(rootReal, current) || relPath;
+      throw new Error(`Refusing to follow symbolic link: ${offendingRel}`);
+    }
+
+    if (!stat.isDirectory()) {
+      const offendingRel = path.relative(rootReal, current) || relPath;
+      throw new Error(`Expected directory along path: ${offendingRel}`);
+    }
+  }
+
+  const parentReal = fs.realpathSync(current);
+  if (!isPathInside(rootReal, parentReal)) {
+    const offendingRel = path.relative(rootReal, current) || relPath;
+    throw new Error(`Refusing to access path outside workspace: ${offendingRel}`);
   }
 };
 
-export const writeJson = (filePath: string, value: JsonValue): void => {
-  fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
-};
-
-export const writeText = (filePath: string, content: string): void => {
-  fs.writeFileSync(filePath, content, 'utf8');
-};
-
-export const fileExists = (filePath: string): boolean => {
+const readFileNoFollow = (safePath: string, relPath: string): string => {
+  const noFollow = fs.constants.O_NOFOLLOW ?? 0;
+  let fd: number;
   try {
-    fs.accessSync(filePath, fs.constants.F_OK);
+    fd = fs.openSync(safePath, fs.constants.O_RDONLY | noFollow);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ELOOP') {
+      throw new Error(`Refusing to follow symbolic link: ${relPath}`);
+    }
+    throw err;
+  }
+
+  try {
+    return fs.readFileSync(fd, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+
+export const readText = (cwd: string, targetPath: string): string => {
+  const { safePath, relPath } = resolveSafePath(cwd, targetPath);
+  return readFileNoFollow(safePath, relPath);
+};
+
+export const readJson = <T>(cwd: string, targetPath: string): T | null => {
+  const { safePath, relPath } = resolveSafePath(cwd, targetPath);
+  try {
+    return JSON.parse(readFileNoFollow(safePath, relPath)) as T;
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || err instanceof SyntaxError) {
+      return null;
+    }
+    throw err;
+  }
+};
+
+export const writeText = (cwd: string, targetPath: string, content: string): void => {
+  const { rootReal, safePath, relPath } = resolveSafePath(cwd, targetPath);
+  ensureSafeParentDir(rootReal, relPath);
+
+  const noFollow = fs.constants.O_NOFOLLOW ?? 0;
+  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | noFollow;
+  let fd: number;
+  try {
+    fd = fs.openSync(safePath, flags, 0o666);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ELOOP') {
+      throw new Error(`Refusing to follow symbolic link: ${relPath}`);
+    }
+    throw err;
+  }
+
+  try {
+    fs.writeFileSync(fd, content, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+
+export const writeJson = (cwd: string, targetPath: string, value: JsonValue): void => {
+  writeText(cwd, targetPath, `${JSON.stringify(value, null, 2)}\n`);
+};
+
+export const fileExists = (cwd: string, targetPath: string): boolean => {
+  const { safePath } = resolveSafePath(cwd, targetPath);
+  try {
+    fs.lstatSync(safePath);
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+      return false;
+    }
+    throw err;
   }
 };
 
-export const removeFileIfExists = (filePath: string): void => {
-  if (fileExists(filePath)) {
-    fs.unlinkSync(filePath);
+export const removeFileIfExists = (cwd: string, targetPath: string): void => {
+  const { rootReal, safePath, relPath } = resolveSafePath(cwd, targetPath);
+  let stat: fs.Stats;
+  try {
+    stat = fs.lstatSync(safePath);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+      return;
+    }
+    throw err;
   }
+
+  if (stat.isSymbolicLink()) {
+    throw new Error(`Refusing to follow symbolic link: ${relPath}`);
+  }
+
+  const parentReal = fs.realpathSync(path.dirname(safePath));
+  if (!isPathInside(rootReal, parentReal)) {
+    throw new Error(`Refusing to access path outside workspace: ${relPath}`);
+  }
+
+  fs.unlinkSync(safePath);
 };
 
 export const detectProject = (cwd: string, pkg: PackageJson): DetectedProject => {
   const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
   return {
-    isVite: Boolean(deps.vite) || fileExists(path.join(cwd, 'vite.config.ts')),
+    isVite: Boolean(deps.vite) || fileExists(cwd, 'vite.config.ts'),
     isNext: Boolean(deps.next),
-    isNest: Boolean(deps['@nestjs/core']) || Boolean(deps['@nestjs/common']),
-    isElysia: Boolean(deps.elysia) || fileExists(path.join(cwd, 'bun.lock')) || fileExists(path.join(cwd, 'bun.lockb')),
+    isElysia: Boolean(deps.elysia) || fileExists(cwd, 'bun.lock') || fileExists(cwd, 'bun.lockb'),
   };
 };
 
 export const detectPackageManager = (cwd: string): 'npm' | 'pnpm' | 'yarn' | 'bun' => {
-  if (fileExists(path.join(cwd, 'pnpm-lock.yaml'))) return 'pnpm';
-  if (fileExists(path.join(cwd, 'yarn.lock'))) return 'yarn';
-  if (fileExists(path.join(cwd, 'bun.lockb')) || fileExists(path.join(cwd, 'bun.lock'))) return 'bun';
+  if (fileExists(cwd, 'pnpm-lock.yaml')) return 'pnpm';
+  if (fileExists(cwd, 'yarn.lock')) return 'yarn';
+  if (fileExists(cwd, 'bun.lockb') || fileExists(cwd, 'bun.lock')) return 'bun';
   return 'npm';
 };
 
-export const runCommand = (cwd: string, command: string, args: string[]): void => {
+const runCommand = (cwd: string, command: string, args: string[]): void => {
   const result = spawnSync(command, args, { cwd, stdio: 'inherit' });
   if (result.status !== 0) {
     console.error(c.red(`Failed to execute: ${command} ${args.join(' ')}`));
@@ -75,7 +253,7 @@ export const runCommand = (cwd: string, command: string, args: string[]): void =
   }
 };
 
-export const getInstalledDeps = (pkg: PackageJson): Set<string> => {
+const getInstalledDeps = (pkg: PackageJson): Set<string> => {
   const installed = new Set<string>();
   for (const record of [pkg.dependencies, pkg.devDependencies]) {
     for (const name of Object.keys(record ?? {})) {

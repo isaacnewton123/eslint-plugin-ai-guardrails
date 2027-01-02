@@ -46,4 +46,77 @@ describe('built CLI binary', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('cancels cleanly and exits 0 when user answers n to init prompt', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-guardrails-cli-cancel-'));
+    try {
+      fs.writeFileSync(
+        path.join(tmpDir, 'package.json'),
+        JSON.stringify({ name: 'test-cancel', version: '1.0.0' }, null, 2),
+        'utf8'
+      );
+
+      const result =
+        process.platform === 'win32'
+          ? spawnSync(process.execPath, [cliPath, 'init'], {
+              cwd: tmpDir,
+              input: 'n\n',
+              encoding: 'utf8',
+            })
+          : spawnSync(cliPath, ['init'], {
+              cwd: tmpDir,
+              input: 'n\n',
+              encoding: 'utf8',
+            });
+
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('Operation cancelled');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses to follow symlinks outside cwd during init and leaves canary files untouched', () => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-guardrails-cli-symlink-'));
+    const outsideDir = path.join(rootDir, 'outside');
+    const workspaceDir = path.join(rootDir, 'workspace');
+    const outsideRulesDir = path.join(outsideDir, 'rules_dir');
+
+    try {
+      fs.mkdirSync(outsideRulesDir, { recursive: true });
+      fs.mkdirSync(path.join(workspaceDir, '.windsurf'), { recursive: true });
+
+      const canaryPkg = path.join(outsideDir, 'canary-package.json');
+      const canaryEslint = path.join(outsideDir, 'canary-eslint.txt');
+      fs.writeFileSync(canaryPkg, '{"name":"canary"}\n', 'utf8');
+      fs.writeFileSync(canaryEslint, 'CANARY_ESLINT\n', 'utf8');
+
+      fs.symlinkSync(canaryPkg, path.join(workspaceDir, 'package.json'));
+      fs.symlinkSync(canaryEslint, path.join(workspaceDir, 'eslint.config.mjs'));
+      fs.symlinkSync(outsideRulesDir, path.join(workspaceDir, '.windsurf', 'rules'));
+
+      const result =
+        process.platform === 'win32'
+          ? spawnSync(process.execPath, [cliPath, 'init'], {
+              cwd: workspaceDir,
+              input: 'y\n',
+              encoding: 'utf8',
+            })
+          : spawnSync(cliPath, ['init'], {
+              cwd: workspaceDir,
+              input: 'y\n',
+              encoding: 'utf8',
+            });
+
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(1);
+      expect(`${result.stderr}${result.stdout}`).toMatch(/symbolic link/i);
+      expect(fs.readFileSync(canaryPkg, 'utf8')).toBe('{"name":"canary"}\n');
+      expect(fs.readFileSync(canaryEslint, 'utf8')).toBe('CANARY_ESLINT\n');
+      expect(fs.existsSync(path.join(outsideRulesDir, 'ai-guardrails.md'))).toBe(false);
+    } finally {
+      fs.rmSync(rootDir, { recursive: true, force: true });
+    }
+  });
 });

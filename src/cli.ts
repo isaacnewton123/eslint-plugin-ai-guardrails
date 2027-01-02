@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 
-import fs from 'node:fs';
-import path from 'node:path';
-import * as readline from 'node:readline';
+import * as readline from 'node:readline/promises';
 
 import { c } from './cli/colors';
 import { TPLS } from './cli/templates';
 import {
   type PackageJson,
   readJson,
+  readText,
   writeJson,
   writeText,
   fileExists,
@@ -20,8 +19,7 @@ import {
 import { generateAiRules } from './cli/ai-rules';
 
 const runInit = async (cwd: string) => {
-  const packageJsonPath = path.join(cwd, 'package.json');
-  if (!fileExists(packageJsonPath)) {
+  if (!fileExists(cwd, 'package.json')) {
     console.error(c.red('❌ package.json not found. Please run this command in the root of your Node.js project.'));
     process.exit(1);
   }
@@ -33,17 +31,21 @@ const runInit = async (cwd: string) => {
     output: process.stdout,
   });
 
-  const question = (q: string): Promise<string> => new Promise((resolve) => rl.question(q, resolve));
+  let answer: string;
+  try {
+    answer = await rl.question(
+      c.yellow('⚠️ WARNING: This will overwrite your existing configs to match AI-Guardrails standards. Proceed? (y/n): ')
+    );
+  } finally {
+    rl.close();
+  }
 
-  const answer = await question(c.yellow('⚠️ WARNING: This will overwrite your existing configs to match AI-Guardrails standards. Proceed? (y/n): '));
   if (answer.toLowerCase() !== 'y' && answer.toLowerCase() !== 'yes') {
     console.log(c.cyan('Operation cancelled. Your vibe remains untouched. 😎'));
-    rl.close();
     process.exit(0);
   }
-  rl.close();
 
-  const pkg = readJson<PackageJson>(packageJsonPath);
+  const pkg = readJson<PackageJson>(cwd, 'package.json');
   if (!pkg) {
     console.error(c.red('❌ Failed to parse package.json.'));
     process.exit(1);
@@ -54,31 +56,33 @@ const runInit = async (cwd: string) => {
 
   const updateScripts = (scripts: Record<string, string>) => {
     pkg.scripts = { ...(pkg.scripts || {}), ...scripts };
-    writeJson(packageJsonPath, pkg);
+    writeJson(cwd, 'package.json', pkg);
     console.log(c.green('Patching package.json... Done!'));
   };
 
   const removeLegacyEslint = () => {
-    ['.eslintrc', '.eslintrc.json', '.eslintrc.js', '.eslintrc.cjs', '.eslintrc.yaml', '.eslintrc.yml'].forEach(f => removeFileIfExists(path.join(cwd, f)));
+    ['.eslintrc', '.eslintrc.json', '.eslintrc.js', '.eslintrc.cjs', '.eslintrc.yaml', '.eslintrc.yml'].forEach((f) =>
+      removeFileIfExists(cwd, f)
+    );
   };
 
   if (detected.isVite) {
     console.log(c.cyan('🛠️  Vite configuration detected. Applying Vite templates...'));
 
-    writeText(path.join(cwd, 'vite.config.ts'), TPLS.vite.viteConfigTs);
+    writeText(cwd, 'vite.config.ts', TPLS.vite.viteConfigTs);
     console.log(c.green('Patching vite.config.ts... Done!'));
 
     removeLegacyEslint();
-    writeText(path.join(cwd, 'eslint.config.js'), TPLS.vite.eslintConfigJs);
+    writeText(cwd, 'eslint.config.js', TPLS.vite.eslintConfigJs);
     console.log(c.green('Patching eslint.config.js... Done!'));
 
-    writeJson(path.join(cwd, 'tsconfig.app.json'), TPLS.vite.tsconfigAppJson);
+    writeJson(cwd, 'tsconfig.app.json', TPLS.vite.tsconfigAppJson);
     console.log(c.green('Patching tsconfig.app.json... Done!'));
 
-    writeJson(path.join(cwd, 'tsconfig.node.json'), TPLS.vite.tsconfigNodeJson);
+    writeJson(cwd, 'tsconfig.node.json', TPLS.vite.tsconfigNodeJson);
     console.log(c.green('Patching tsconfig.node.json... Done!'));
 
-    writeText(path.join(cwd, 'tsconfig.json'), TPLS.vite.tsconfigJson);
+    writeText(cwd, 'tsconfig.json', TPLS.vite.tsconfigJson);
     console.log(c.green('Patching tsconfig.json... Done!'));
 
     updateScripts(TPLS.vite.packageScripts);
@@ -87,7 +91,7 @@ const runInit = async (cwd: string) => {
     console.log(c.cyan('🛠️  Next.js configuration detected. Applying Next.js templates...'));
 
     removeLegacyEslint();
-    writeText(path.join(cwd, 'eslint.config.mjs'), TPLS.nextjs.eslintConfigMjs);
+    writeText(cwd, 'eslint.config.mjs', TPLS.nextjs.eslintConfigMjs);
     console.log(c.green('Patching eslint.config.mjs... Done!'));
 
     updateScripts(TPLS.nextjs.packageScripts);
@@ -96,7 +100,7 @@ const runInit = async (cwd: string) => {
     console.log(c.cyan('🛠️  Elysia configuration detected. Applying Elysia templates...'));
 
     removeLegacyEslint();
-    writeText(path.join(cwd, 'eslint.config.mjs'), TPLS.elysia.eslintConfigMjs);
+    writeText(cwd, 'eslint.config.mjs', TPLS.elysia.eslintConfigMjs);
     console.log(c.green('Patching eslint.config.mjs... Done!'));
 
     updateScripts(TPLS.elysia.packageScripts);
@@ -105,13 +109,13 @@ const runInit = async (cwd: string) => {
     console.log(c.cyan('🛠️  Generic/NestJS configuration detected. Applying base templates...'));
 
     // Generic fallback
-    const configPath = fileExists(path.join(cwd, 'eslint.config.js')) ? 'eslint.config.js' : 'eslint.config.mjs';
-    if (!fileExists(path.join(cwd, configPath))) {
-      writeText(path.join(cwd, configPath), TPLS.elysia.eslintConfigMjs); // Reuse simple config
+    const configPath = fileExists(cwd, 'eslint.config.js') ? 'eslint.config.js' : 'eslint.config.mjs';
+    if (!fileExists(cwd, configPath)) {
+      writeText(cwd, configPath, TPLS.elysia.eslintConfigMjs); // Reuse simple config
     } else {
-      const content = fs.readFileSync(path.join(cwd, configPath), 'utf8');
+      const content = readText(cwd, configPath);
       if (!content.includes('eslint-plugin-ai-guardrails')) {
-        writeText(path.join(cwd, configPath), content + TPLS.generic.eslintConfigAppend);
+        writeText(cwd, configPath, content + TPLS.generic.eslintConfigAppend);
       }
     }
     console.log(c.green(`Patching ${configPath}... Done!`));

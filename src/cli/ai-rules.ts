@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { c } from './colors';
+import { writeText } from './utils';
 
 const AI_INSTRUCTION = `
 # AI-Guardrails Mandatory Instructions
@@ -48,17 +47,7 @@ export const generateAiRules = (cwd: string) => {
   console.log(c.cyan('\n🤖 Configuring AI assistant guardrails...'));
   
   for (const platform of PLATFORMS) {
-    const fullPath = path.join(cwd, platform.name);
-    const dirPath = path.dirname(fullPath);
-    
-    // Create directory recursively
-    if (!fs.existsSync(dirPath)) {
-      fs.mkdirSync(dirPath, { recursive: true });
-    }
-    
-    // Write rule file
-    fs.writeFileSync(fullPath, platform.content, 'utf8');
-    
+    writeText(cwd, platform.name, platform.content);
     console.log(c.green(`✨ Generated ${platform.name}`));
   }
 };

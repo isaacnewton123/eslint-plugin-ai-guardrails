@@ -1,3 +1,78 @@
+const REACT_TS_ESLINT_CONFIG = `import js from '@eslint/js'
+import globals from 'globals'
+import reactHooks from 'eslint-plugin-react-hooks'
+import reactRefresh from 'eslint-plugin-react-refresh'
+import tseslint from 'typescript-eslint'
+import aiGuardrails from 'eslint-plugin-ai-guardrails'
+import { defineConfig, globalIgnores } from 'eslint/config'
+
+export default defineConfig([
+  globalIgnores(['dist', 'build', 'coverage', 'node_modules']),
+
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+
+  aiGuardrails.flatConfigs.recommended,
+
+  {
+    files: ['**/*.{ts,tsx}'],
+    plugins: {
+      'react-hooks': reactHooks,
+      'react-refresh': reactRefresh,
+    },
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+      },
+      parserOptions: {
+        project: ['./tsconfig.app.json', './tsconfig.node.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      'react-refresh/only-export-components': [
+        'warn',
+        { allowConstantExport: true },
+      ],
+    },
+  },
+])
+`;
+
+const VITE_TSCONFIG_BUNDLER_OPTIONS = {
+  skipLibCheck: true,
+  moduleResolution: 'bundler',
+  allowImportingTsExtensions: true,
+  verbatimModuleSyntax: true,
+  moduleDetection: 'force',
+  noEmit: true,
+} as const;
+
+const VITE_TSCONFIG_STRICT_OPTIONS = {
+  noUnusedLocals: true,
+  noUnusedParameters: true,
+  erasableSyntaxOnly: true,
+  noFallthroughCasesInSwitch: true,
+  composite: true,
+} as const;
+
+const createViteCompilerOptions = (options: {
+  tsBuildInfoFile: string;
+  lib: string[];
+  types: string[];
+  jsx?: string;
+}) => ({
+  tsBuildInfoFile: options.tsBuildInfoFile,
+  target: 'es2023',
+  lib: [...options.lib],
+  module: 'esnext',
+  types: [...options.types],
+  ...VITE_TSCONFIG_BUNDLER_OPTIONS,
+  ...(options.jsx ? { jsx: options.jsx } : {}),
+  ...VITE_TSCONFIG_STRICT_OPTIONS,
+});
+
 export const TPLS = {
   vite: {
     viteConfigTs: `import { defineConfig } from 'vite'
@@ -19,47 +94,7 @@ export default defineConfig({
   ],
 })
 `,
-    eslintConfigJs: `import js from '@eslint/js'
-import globals from 'globals'
-import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
-import tseslint from 'typescript-eslint'
-import aiGuardrails from 'eslint-plugin-ai-guardrails'
-import { defineConfig, globalIgnores } from 'eslint/config'
-
-export default defineConfig([
-  globalIgnores(['dist', 'build', 'coverage', 'node_modules']),
-
-  js.configs.recommended,
-  ...tseslint.configs.recommended,
-
-  aiGuardrails.flatConfigs.recommended,
-
-  {
-    files: ['**/*.{ts,tsx}'],
-    plugins: {
-      'react-hooks': reactHooks,
-      'react-refresh': reactRefresh,
-    },
-    languageOptions: {
-      globals: {
-        ...globals.browser,
-      },
-      parserOptions: {
-        project: ['./tsconfig.app.json', './tsconfig.node.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-    },
-    rules: {
-      ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': [
-        'warn',
-        { allowConstantExport: true },
-      ],
-    },
-  },
-])
-`,
+    eslintConfigJs: REACT_TS_ESLINT_CONFIG,
     packageScripts: {
       dev: "vite",
       build: "bun run typecheck && bun run lint && vite build",
@@ -68,47 +103,21 @@ export default defineConfig([
       typecheck: "tsc --noEmit"
     },
     tsconfigAppJson: {
-      "compilerOptions": {
-        "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
-        "target": "es2023",
-        "lib": ["ES2023", "DOM"],
-        "module": "esnext",
-        "types": ["vite/client"],
-        "skipLibCheck": true,
-        "moduleResolution": "bundler",
-        "allowImportingTsExtensions": true,
-        "verbatimModuleSyntax": true,
-        "moduleDetection": "force",
-        "noEmit": true,
-        "jsx": "react-jsx",
-        "noUnusedLocals": true,
-        "noUnusedParameters": true,
-        "erasableSyntaxOnly": true,
-        "noFallthroughCasesInSwitch": true,
-        "composite": true
-      },
-      "include": ["src"]
+      compilerOptions: createViteCompilerOptions({
+        tsBuildInfoFile: './node_modules/.tmp/tsconfig.app.tsbuildinfo',
+        lib: ['ES2023', 'DOM'],
+        types: ['vite/client'],
+        jsx: 'react-jsx',
+      }),
+      include: ['src']
     },
     tsconfigNodeJson: {
-      "compilerOptions": {
-        "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
-        "target": "es2023",
-        "lib": ["ES2023"],
-        "module": "esnext",
-        "types": ["node"],
-        "skipLibCheck": true,
-        "moduleResolution": "bundler",
-        "allowImportingTsExtensions": true,
-        "verbatimModuleSyntax": true,
-        "moduleDetection": "force",
-        "noEmit": true,
-        "noUnusedLocals": true,
-        "noUnusedParameters": true,
-        "erasableSyntaxOnly": true,
-        "noFallthroughCasesInSwitch": true,
-        "composite": true
-      },
-      "include": ["vite.config.ts"]
+      compilerOptions: createViteCompilerOptions({
+        tsBuildInfoFile: './node_modules/.tmp/tsconfig.node.tsbuildinfo',
+        lib: ['ES2023'],
+        types: ['node'],
+      }),
+      include: ['vite.config.ts']
     },
     tsconfigJson: `
 
@@ -126,47 +135,7 @@ export default defineConfig([
 `
   },
   nextjs: {
-    eslintConfigMjs: `import js from '@eslint/js'
-import globals from 'globals'
-import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
-import tseslint from 'typescript-eslint'
-import aiGuardrails from 'eslint-plugin-ai-guardrails'
-import { defineConfig, globalIgnores } from 'eslint/config'
-
-export default defineConfig([
-  globalIgnores(['dist', 'build', 'coverage', 'node_modules']),
-
-  js.configs.recommended,
-  ...tseslint.configs.recommended,
-
-  aiGuardrails.flatConfigs.recommended,
-
-  {
-    files: ['**/*.{ts,tsx}'],
-    plugins: {
-      'react-hooks': reactHooks,
-      'react-refresh': reactRefresh,
-    },
-    languageOptions: {
-      globals: {
-        ...globals.browser,
-      },
-      parserOptions: {
-        project: ['./tsconfig.app.json', './tsconfig.node.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-    },
-    rules: {
-      ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': [
-        'warn',
-        { allowConstantExport: true },
-      ],
-    },
-  },
-])
-`,
+    eslintConfigMjs: REACT_TS_ESLINT_CONFIG,
     packageScripts: {
       dev: "next dev",
       build: "bun run lint && bun run typecheck && next build",
