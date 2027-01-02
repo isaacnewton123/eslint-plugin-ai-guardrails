@@ -19,10 +19,7 @@ export const RECOMMENDED_RULES = {
 export const STRICT_RULES = {
   'ai-guardrails/max-file-lines': ['error', { max: 200 }],
   'ai-guardrails/max-function-lines': ['error', { max: 30 }],
-  'ai-guardrails/no-orphan-todos': [
-    'error',
-    { requireReference: true, requireDate: true }
-  ],
+  'ai-guardrails/no-orphan-todos': ['error', { requireReference: true, requireDate: true }],
   'ai-guardrails/no-ai-obvious-comments': 'error'
 } as const satisfies TSESLint.Linter.RulesRecord;
 
@@ -40,9 +37,7 @@ const cloneValue = (value: unknown): unknown => {
   return value;
 };
 
-export const cloneRules = (
-  rules: TSESLint.Linter.RulesRecord
-): TSESLint.Linter.RulesRecord => {
+export const cloneRules = (rules: TSESLint.Linter.RulesRecord): TSESLint.Linter.RulesRecord => {
   const cloned: TSESLint.Linter.RulesRecord = {};
   for (const [ruleName, ruleEntry] of Object.entries(rules)) {
     cloned[ruleName] = cloneValue(ruleEntry) as TSESLint.Linter.RuleEntry;
@@ -50,9 +45,7 @@ export const cloneRules = (
   return cloned;
 };
 
-export const createLegacyConfig = (
-  rules: TSESLint.Linter.RulesRecord
-): TSESLint.Linter.Config => ({
+export const createLegacyConfig = (rules: TSESLint.Linter.RulesRecord): TSESLint.Linter.Config => ({
   plugins: ['ai-guardrails'],
   overrides: [
     {

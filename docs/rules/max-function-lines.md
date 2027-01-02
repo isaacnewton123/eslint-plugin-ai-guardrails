@@ -22,17 +22,20 @@ Arrow functions with expression bodies (e.g., `const fn = () => 42`) are not che
 
 ## Options
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `max` | `number` | `50` | Maximum effective lines per function body |
-| `skipBlankLines` | `boolean` | `true` | Don't count blank lines |
-| `skipComments` | `boolean` | `true` | Don't count comment-only lines |
-| `skipSingleLine` | `boolean` | `false` | Ignore single-line functions |
+| Option           | Type      | Default | Description                               |
+| ---------------- | --------- | ------- | ----------------------------------------- |
+| `max`            | `number`  | `50`    | Maximum effective lines per function body |
+| `skipBlankLines` | `boolean` | `true`  | Don't count blank lines                   |
+| `skipComments`   | `boolean` | `true`  | Don't count comment-only lines            |
+| `skipSingleLine` | `boolean` | `false` | Ignore single-line functions              |
 
 ```json
 {
   "rules": {
-    "ai-guardrails/max-function-lines": ["warn", { "max": 50, "skipBlankLines": true, "skipComments": true }]
+    "ai-guardrails/max-function-lines": [
+      "warn",
+      { "max": 50, "skipBlankLines": true, "skipComments": true }
+    ]
   }
 }
 ```

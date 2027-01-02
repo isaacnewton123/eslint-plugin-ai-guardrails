@@ -1,6 +1,5 @@
-import { Linter } from 'eslint';
+import { Linter, Rule, RuleTester } from 'eslint';
 import * as parser from '@typescript-eslint/parser';
-import { TSESLint } from '@typescript-eslint/utils';
 import rule from '../src/rules/no-orphan-todos';
 
 const formatUtcDate = (offsetDays: number): string => {
@@ -18,7 +17,7 @@ const TODAY_DATE = formatUtcDate(0);
 const FUTURE_DATE = formatUtcDate(30);
 const PAST_DATE = formatUtcDate(-1);
 
-const ruleTester = new TSESLint.RuleTester({
+const ruleTester = new RuleTester({
   languageOptions: {
     parser
   }
@@ -42,7 +41,7 @@ const createFlatConfig = (ruleConfig: Linter.RuleEntry): Linter.FlatConfig =>
     }
   }) as unknown as Linter.FlatConfig;
 
-ruleTester.run('no-orphan-todos', rule, {
+ruleTester.run('no-orphan-todos', rule as unknown as Rule.RuleModule, {
   valid: [
     // URL reference
     {

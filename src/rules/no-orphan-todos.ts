@@ -46,13 +46,10 @@ const TICKET_PATTERN = /\b[A-Z][A-Z0-9]+-[0-9]+\b/u;
 const OWNER_PATTERN = /\(@[A-Za-z][A-Za-z0-9_-]*\)/u;
 const DATE_PATTERN = /\b\d{4}-\d{2}-\d{2}\b/u;
 
-const escapeRegExp = (value: string): string =>
-  value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
 const compileTermsMatcher = (terms: readonly string[]): CompiledTermsMatcher => {
-  const escaped = [...terms]
-    .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp);
+  const escaped = [...terms].sort((a, b) => b.length - a.length).map(escapeRegExp);
   const pattern = escaped.join('|');
   return {
     exactRegex: new RegExp(`(?<![A-Za-z0-9_])(?:${pattern})(?![A-Za-z0-9_])`, 'u'),
@@ -136,9 +133,7 @@ const parseUtcDate = (value: string): Date | null => {
   }
 
   const matchesCalendar =
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() + 1 === month &&
-    date.getUTCDate() === day;
+    date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day;
 
   return matchesCalendar ? date : null;
 };
@@ -149,11 +144,7 @@ const buildTodoSuggestions = (
   needsReference: boolean,
   needsDate: boolean
 ): TSESLint.ReportSuggestionArray<MessageIds> => {
-  const insertPos = getTodoInsertPosition(
-    comment,
-    termMatch.index,
-    termMatch.length
-  );
+  const insertPos = getTodoInsertPosition(comment, termMatch.index, termMatch.length);
 
   if (needsReference && needsDate) {
     return [
@@ -265,8 +256,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
         'TODO deadline {{date}} has expired. Please resolve this item or update the deadline.',
       addReferencePlaceholder:
         'Insert an issue reference placeholder (#ISSUE) after the TODO keyword.',
-      addDatePlaceholder:
-        'Insert a deadline placeholder (YYYY-MM-DD) after the TODO keyword.',
+      addDatePlaceholder: 'Insert a deadline placeholder (YYYY-MM-DD) after the TODO keyword.',
       addReferenceAndDatePlaceholder:
         'Insert deadline and issue reference placeholders after the TODO keyword.'
     }
@@ -283,11 +273,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
     return {
       Program() {
         const now = new Date();
-        const todayUtcMs = Date.UTC(
-          now.getUTCFullYear(),
-          now.getUTCMonth(),
-          now.getUTCDate()
-        );
+        const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 
         for (const comment of sourceCode.getAllComments()) {
           inspectTodoComment(

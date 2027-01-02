@@ -104,7 +104,7 @@ describe('CLI templates', () => {
       'packageScripts',
       'tsconfigAppJson',
       'tsconfigNodeJson',
-      'tsconfigJson',
+      'tsconfigJson'
     ]);
     expect(Object.keys(TPLS.nextjs)).toEqual(['eslintConfigMjs', 'packageScripts']);
     expect(Object.keys(TPLS.elysia)).toEqual(['eslintConfigMjs', 'packageScripts']);

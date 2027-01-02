@@ -28,21 +28,22 @@ export const DEFAULT_CLI_OPTIONS: CliOptions = {
   version: false
 };
 
-export const formatUsage = (): string => [
-  'Usage:',
-  '  npx eslint-plugin-ai-guardrails init [options]',
-  '  npx ai-guardrails init [options]',
-  '',
-  'Options:',
-  '  -y, --yes                  Skip interactive confirmation prompt',
-  '      --dry-run              Preview planned changes without modifying files or installing packages',
-  '      --force                Overwrite existing configs, scripts, and AI rules (creates .bak backups)',
-  '      --ai-rules <platforms> Generate AI rules only for comma-separated targets (windsurf,cursor,agents,kiro)',
-  '      --skip-ai-rules        Skip generating AI assistant rule files',
-  '      --skip-install         Skip installing missing devDependencies',
-  '  -v, --version              Show package version',
-  '  -h, --help                 Show this help message'
-].join('\n');
+export const formatUsage = (): string =>
+  [
+    'Usage:',
+    '  npx eslint-plugin-ai-guardrails init [options]',
+    '  npx ai-guardrails init [options]',
+    '',
+    'Options:',
+    '  -y, --yes                  Skip interactive confirmation prompt',
+    '      --dry-run              Preview planned changes without modifying files or installing packages',
+    '      --force                Overwrite existing configs, scripts, and AI rules (creates .bak backups)',
+    '      --ai-rules <platforms> Generate AI rules only for comma-separated targets (windsurf,cursor,agents,kiro)',
+    '      --skip-ai-rules        Skip generating AI assistant rule files',
+    '      --skip-install         Skip installing missing devDependencies',
+    '  -v, --version              Show package version',
+    '  -h, --help                 Show this help message'
+  ].join('\n');
 
 const VALID_PLATFORM_SET = new Set<string>(VALID_AI_RULE_PLATFORMS);
 

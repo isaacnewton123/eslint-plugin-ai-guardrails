@@ -1,13 +1,6 @@
 import { TSESTree } from '@typescript-eslint/utils';
 
-type AstChild =
-  | TSESTree.Node
-  | TSESTree.Node[]
-  | string
-  | number
-  | boolean
-  | null
-  | undefined;
+type AstChild = TSESTree.Node | TSESTree.Node[] | string | number | boolean | null | undefined;
 
 export interface StatementTokenState {
   tokens: Set<string>;
@@ -17,10 +10,7 @@ export interface StatementTokenState {
 export type VisitorKeysMap = Record<string, readonly string[] | undefined>;
 
 const isAstNode = (value: AstChild): value is TSESTree.Node =>
-  typeof value === 'object' &&
-  value !== null &&
-  !Array.isArray(value) &&
-  'type' in value;
+  typeof value === 'object' && value !== null && !Array.isArray(value) && 'type' in value;
 
 export const extractWords = (input: string): string[] =>
   input
@@ -216,8 +206,7 @@ export const hasTokenOverlap = (
   commentWords: Set<string>,
   statementTokenCache: Map<TSESTree.Node, StatementTokenState>,
   visitorKeys: VisitorKeysMap | undefined
-): boolean =>
-  countTokenOverlap(statement, commentWords, statementTokenCache, visitorKeys, 1) >= 1;
+): boolean => countTokenOverlap(statement, commentWords, statementTokenCache, visitorKeys, 1) >= 1;
 
 export const hasHighOverlapRatio = (
   statement: TSESTree.Node,
@@ -229,12 +218,7 @@ export const hasHighOverlapRatio = (
   const requiredOverlap =
     commentWords.size === 1 ? 1 : Math.max(2, Math.ceil(commentWords.size * 0.6));
   return (
-    countTokenOverlap(
-      statement,
-      commentWords,
-      statementTokenCache,
-      visitorKeys,
-      requiredOverlap
-    ) >= requiredOverlap
+    countTokenOverlap(statement, commentWords, statementTokenCache, visitorKeys, requiredOverlap) >=
+    requiredOverlap
   );
 };

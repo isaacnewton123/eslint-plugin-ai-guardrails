@@ -289,7 +289,8 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
   });
 
   it('preserves existing generic eslint.config.mjs without duplicate export default', () => {
-    const existingConfig = 'import js from "@eslint/js";\n\nexport default [js.configs.recommended];\n';
+    const existingConfig =
+      'import js from "@eslint/js";\n\nexport default [js.configs.recommended];\n';
     fs.writeFileSync(
       path.join(rootDir, 'package.json'),
       JSON.stringify({ name: 'generic-existing', version: '1.0.0' }, null, 2),
@@ -464,6 +465,8 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
     );
     expect(forceRes.status).toBe(0);
     expect(fs.existsSync(path.join(rootDir, '.eslintrc.json'))).toBe(false);
-    expect(fs.readFileSync(path.join(rootDir, '.eslintrc.json.bak'), 'utf8')).toBe('{"root":true}\n');
+    expect(fs.readFileSync(path.join(rootDir, '.eslintrc.json.bak'), 'utf8')).toBe(
+      '{"root":true}\n'
+    );
   });
 });

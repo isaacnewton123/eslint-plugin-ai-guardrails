@@ -26,14 +26,14 @@ For `orphanTodo` violations, this rule provides context-aware ESLint editor sugg
 
 ## Options
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `requireReference` | `boolean` | omitted (`true` or date) | Explicitly require a URL, `#123` issue, Jira/Linear ticket key (`PROJ-123`), `(@owner)`, or custom pattern |
-| `requireDate` | `boolean` | omitted (ref or `true`) | Explicitly require a `YYYY-MM-DD` date |
-| `dateFormat` | `string` | `"YYYY-MM-DD"` | Expected date format |
-| `checkExpired` | `boolean` | `true` | Report TODO comments whose `YYYY-MM-DD` deadline is before today (UTC) |
-| `referencePatterns` | `string[]` | `[]` | Additional regex strings accepted as tracking references |
-| `terms` | `string[]` | `["TODO", "FIXME", "HACK"]` | Keywords to enforce (uppercase markers anywhere, or lowercase leading tags with `:` or `(`) |
+| Option              | Type       | Default                     | Description                                                                                                |
+| ------------------- | ---------- | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `requireReference`  | `boolean`  | omitted (`true` or date)    | Explicitly require a URL, `#123` issue, Jira/Linear ticket key (`PROJ-123`), `(@owner)`, or custom pattern |
+| `requireDate`       | `boolean`  | omitted (ref or `true`)     | Explicitly require a `YYYY-MM-DD` date                                                                     |
+| `dateFormat`        | `string`   | `"YYYY-MM-DD"`              | Expected date format                                                                                       |
+| `checkExpired`      | `boolean`  | `true`                      | Report TODO comments whose `YYYY-MM-DD` deadline is before today (UTC)                                     |
+| `referencePatterns` | `string[]` | `[]`                        | Additional regex strings accepted as tracking references                                                   |
+| `terms`             | `string[]` | `["TODO", "FIXME", "HACK"]` | Keywords to enforce (uppercase markers anywhere, or lowercase leading tags with `:` or `(`)                |
 
 ```json
 {

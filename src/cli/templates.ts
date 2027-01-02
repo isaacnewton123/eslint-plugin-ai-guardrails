@@ -143,7 +143,7 @@ const VITE_TSCONFIG_BUNDLER_OPTIONS = {
   allowImportingTsExtensions: true,
   verbatimModuleSyntax: true,
   moduleDetection: 'force',
-  noEmit: true,
+  noEmit: true
 } as const;
 
 const VITE_TSCONFIG_STRICT_OPTIONS = {
@@ -151,7 +151,7 @@ const VITE_TSCONFIG_STRICT_OPTIONS = {
   noUnusedParameters: true,
   erasableSyntaxOnly: true,
   noFallthroughCasesInSwitch: true,
-  composite: true,
+  composite: true
 } as const;
 
 const createViteCompilerOptions = (options: {
@@ -167,7 +167,7 @@ const createViteCompilerOptions = (options: {
   types: [...options.types],
   ...VITE_TSCONFIG_BUNDLER_OPTIONS,
   ...(options.jsx ? { jsx: options.jsx } : {}),
-  ...VITE_TSCONFIG_STRICT_OPTIONS,
+  ...VITE_TSCONFIG_STRICT_OPTIONS
 });
 
 export const TPLS = {
@@ -198,7 +198,7 @@ export default defineConfig({
         tsBuildInfoFile: './node_modules/.tmp/tsconfig.app.tsbuildinfo',
         lib: ['ES2023', 'DOM'],
         types: ['vite/client'],
-        jsx: 'react-jsx',
+        jsx: 'react-jsx'
       }),
       include: ['src']
     },
@@ -206,7 +206,7 @@ export default defineConfig({
       compilerOptions: createViteCompilerOptions({
         tsBuildInfoFile: './node_modules/.tmp/tsconfig.node.tsbuildinfo',
         lib: ['ES2023'],
-        types: ['node'],
+        types: ['node']
       }),
       include: ['vite.config.ts']
     },

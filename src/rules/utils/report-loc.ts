@@ -6,7 +6,8 @@ export const getFirstLineLoc = (lines: readonly string[]): TSESTree.SourceLocati
 });
 
 export const getFunctionHeaderLoc = (
-  node: TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression,
+  node:
+    TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression,
   sourceCode: TSESLint.SourceCode
 ): TSESTree.SourceLocation => {
   const start = node.loc.start;
