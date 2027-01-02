@@ -11,16 +11,32 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 - **Dev tooling & contributor workflow (#11)**: Upgraded dev tooling to ESLint v9 flat config (`eslint.config.mjs`) with plugin dogfooding on `src/**/*.ts`, added Husky + `lint-staged` pre-commit hooks, expanded `CONTRIBUTING.md`, and added `AGENTS.md`.
 - **CI hardening & Dependabot (#10)**: Pinned GitHub Actions to commit SHAs, tightened workflow permissions and timeouts, and added `.github/dependabot.yml`.
+- **CLI safe mode & flags (#20)**: Added non-destructive safe mode for `init` with `--dry-run`, `--yes`, `--force`, `--skip-ai-rules`, and `--skip-install` flags, backup-on-overwrite support, bug fixes, and aligned documentation.
+- **Strict/relaxed presets & configurable rules (#22)**: Added `strict` and `relaxed` presets (`src/configs/presets.ts`), rule documentation URLs, configurable comment and TODO rule options, and ESLint suggestions.
+- **ESLint v10 support & core type decoupling (#32)**: Decoupled public TypeScript types to `eslint` core and added ESLint v10 compatibility (`peerDependencies.eslint` now supports `^8.0.0 || ^9.0.0 || ^10.0.0`).
+- **AI tool auto-detection & CLI preset flags (#33)**: Added AI assistant auto-detection (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `.cursor/rules/ai-guardrails.mdc`, `.windsurf/rules/ai-guardrails.md`, `.kiro/steering/ai-guardrails.md`), `--ai-tools` and `--preset` CLI flags, and preset-synchronized AI rule thresholds.
 
 ### Changed
 
 - **Performance optimizations (#8)**: Replaced quadratic line counting and AST scanning with O(1) prefix-sum effective-line queries (`src/rules/utils/effective-lines.ts`) and lazy cached AST token traversal (`src/rules/utils/comment-ast.ts`).
 - **Preset constants & lazy parser loading (#7)**: Shared `TYPESCRIPT_FILE_GLOBS` and `RECOMMENDED_RULES` across v8 and v9 presets and lazily cached `@typescript-eslint/parser` resolution on `flatConfigs.recommended`.
 - **CLI file I/O hardening (#9)**: Added workspace path confinement, segment-by-segment symlink checks, and `O_NOFOLLOW` guards to CLI filesystem helpers (`src/cli/utils.ts`), backed by dedicated CLI safety and template tests.
+- **Rule heuristics & CLI ergonomics (#25)**: Refined rule heuristics, tightened diagnostic reporting spans, and improved CLI `init` ergonomics.
+- **Function line counting accuracy (#31)**: Updated `max-function-lines` to count expression-body arrow functions and skip only comment-only lines.
+
+### Fixed
+
+- **CLI Node 18 compatibility & Next.js ignores (#29)**: Replaced newer path helpers with Node 18-compatible equivalents, ignored the Next.js `out` directory in generated configs, and added framework ESLint smoke tests.
+- **CLI package manager & color handling (#30)**: Added ancestor directory package manager detection (`src/cli/package-manager.ts`) and honored the `NO_COLOR` environment variable.
 
 ### Internal
 
 - **Dependency updates (#12, #13, #15)**: Updated `actions/checkout` to v7.0.1, `actions/setup-node` to v7.2.0, and `@types/node` to `^26.6.12`.
+- **Export JSDoc & governance docs (#21)**: Added full export JSDoc coverage with an `eslint-plugin-jsdoc` lint gate, agent instructions, and repository governance documentation.
+- **Formatting, typecheck & coverage gates (#23)**: Added Prettier and EditorConfig formatting, test suite typechecking, and Jest coverage thresholds in CI.
+- **Docs alignment, ADRs & consistency tests (#24)**: Aligned rule documentation, added Architecture Decision Records (`docs/decisions/`), added `tests/docs-consistency.test.ts`, and added optional website release sync.
+- **Release workflow sync guard (#34)**: Restricted website sync dispatch in `.github/workflows/release.yml` to stable releases only.
+- **Dev-dependency updates (#16, #18, #19, #27, #28)**: Updated `jest` (`30.5.2`), `@types/jest` (`30.0.0`), `eslint` (`10.17.0`), `@arethetypeswrong/cli` (`0.18.6`), `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser`, and `@typescript-eslint/utils` (`8.79.0`), `ts-jest` (`29.4.16`), `globals` (`17.15.1`), and `lint-staged` (`17.7.1`).
 
 ## [1.4.0] - 2026-12-03
 
