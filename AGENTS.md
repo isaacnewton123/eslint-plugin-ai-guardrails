@@ -5,9 +5,9 @@ Instructions for coding agents and contributors working in `eslint-plugin-ai-gua
 ## Repository Layout
 
 - `src/index.ts` — Package entry point exporting `plugin` (default), `rules`, `configs`, and `flatConfigs`
-- `src/configs/recommended.ts` — Shared TypeScript file globs, recommended rule severities, and ESLint v8 preset
+- `src/configs/` — Shared TypeScript file globs and `relaxed`/`recommended`/`strict` rule presets (`presets.ts`), plus the legacy ESLint v8 preset (`recommended.ts`)
 - `src/rules/` — ESLint rules (`max-file-lines`, `max-function-lines`, `no-orphan-todos`, `no-ai-obvious-comments`) and shared utilities under `src/rules/utils/`
-- `src/cli.ts` & `src/cli/` — Interactive `init` CLI (`ai-rules.ts`, `colors.ts`, `json.ts`, `templates.ts`, `utils.ts`)
+- `src/cli.ts` & `src/cli/` — Interactive `init` CLI (`ai-rules.ts`, `colors.ts`, `executor.ts`, `json.ts`, `options.ts`, `package-manager.ts`, `planner.ts`, `reporter.ts`, `templates.ts`, `utils.ts`)
 - `scripts/` — Build post-processing (`postbuild-cli.js`, `postbuild-esm.js`), version sync (`check-version-sync.mjs`), and tarball smoke test (`smoke-test.mjs`)
 - `tests/` — Jest unit and integration test suites
 - `docs/` — Rule documentation, configuration, framework integrations, and troubleshooting guides

@@ -1,7 +1,7 @@
 # eslint-plugin-ai-guardrails
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/isaacnewton123/ai-guardrails/refs/heads/main/public/og-image.webp" alt="AI Guardrails Logo" width="200" />
+  <img src="https://raw.githubusercontent.com/isaacnewton123/ai-guardrails-website/refs/heads/main/public/logo.webp" alt="AI Guardrails Logo" width="200" />
 </p>
 
 #
@@ -104,31 +104,49 @@ npx ai-guardrails init
 
 By default, `init` runs in **non-destructive safe mode**:
 
-1. Detects your framework (**Vite**, **Next.js**, **Elysia**, or **Generic**) and package manager (`npm`, `pnpm`, `yarn`, or `bun`) automatically.
-2. Shows a plan of the detected framework and exact files affected before prompting.
-3. Creates only missing configuration files and **preserves existing** `vite.config.ts`, `tsconfig*.json`, `eslint.config.{js,mjs}`, legacy `.eslintrc*`, and AI rule files — printing copy-paste integration snippets for manual merges.
-4. Adds missing `lint` (with `--max-warnings 0`), `typecheck`, and `build` scripts matching your package manager while **preserving existing `package.json` script keys**.
-5. Installs missing devDependencies, auto-detects active AI assistants (`AGENTS.md`, `CLAUDE.md`/`.claude/`, `.github/copilot-instructions.md`/`.github/instructions/`, `.cursor/`, `.windsurf/`, `.kiro/`), and generates or safely merges preset-synced AI guardrail instructions (defaulting to root `AGENTS.md` when no markers are found).
+1. Detects your framework (**Next.js**, **Vite**, **Elysia**, or **Generic**), package manager (`npm`, `pnpm`, `yarn`, or `bun`), module format, and existing ESLint flat config across all six official filenames (`eslint.config.js`, `eslint.config.mjs`, `eslint.config.cjs`, `eslint.config.ts`, `eslint.config.mts`, `eslint.config.cts`) in ESLint lookup order.
+2. Shows a plan of the detected framework, resolved config format, and exact files affected before prompting.
+3. Safely **AST-merges** `eslint-plugin-ai-guardrails` into supported existing flat configs (creating a `.bak` backup and preserving user rules and comments), or falls back to a format-matched manual snippet and manual-action warning when dynamic syntax cannot be safely merged. Creates portable plain-array flat configs (ESM, CJS, or TS; automatically adding `jiti` on Node.js `<24.3.0` for TypeScript configs) when none exists.
+4. Adds only missing guardrail-scoped `lint` (`eslint . --max-warnings 0`) and `typecheck` (`tsc --noEmit`) scripts while **preserving existing `package.json` script keys**, and prints optional build-chaining hints.
+5. Probes package manager availability before mutating workspace files, installs missing devDependencies, auto-detects active AI assistants (`AGENTS.md`, `CLAUDE.md`/`.claude/`, `.github/copilot-instructions.md`/`.github/instructions/`, `.cursor/`, `.windsurf/`, `.kiro/`), and generates or safely merges preset-synced AI guardrail instructions using managed markers (defaulting to root `AGENTS.md` when no markers are found).
+
+### Day-2 AI rule syncing (`sync`)
+
+Keep all shared and dedicated AI assistant rule files aligned when changing presets without touching `package.json` scripts or running package installs:
+
+```bash
+npx ai-guardrails sync --preset strict
+```
 
 #### CLI flags
 
-| Flag                | Description                                                                                               |
-| ------------------- | --------------------------------------------------------------------------------------------------------- |
-| `-y`, `--yes`       | Skip the interactive confirmation prompt (required for non-interactive shells/CI)                         |
-| `--dry-run`         | Preview all planned creations, merges, skips, backups, script changes, and installs without touching disk |
-| `--force`           | Overwrite existing configs, scripts, legacy `.eslintrc*`, and dedicated AI rules (creates `.bak` backups) |
-| `--ai-tools <list>` | Target specific AI tools (`agents`, `claude`, `copilot`, `cursor`, `windsurf`, `kiro`, or `all`)          |
-| `--preset <name>`   | ESLint and AI guardrails preset (`relaxed`, `recommended`, or `strict`; default: `recommended`)           |
-| `--skip-ai-rules`   | Skip detecting and generating AI assistant rule files                                                     |
-| `--skip-install`    | Skip installing missing devDependencies                                                                   |
-| `-h`, `--help`      | Show CLI usage and flag help                                                                              |
+| Flag                    | Description                                                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `-y`, `--yes`           | Skip the interactive confirmation prompt (required for non-interactive shells/CI)                                 |
+| `--dry-run`             | Preview all planned creations, merges, skips, backups, script changes, and installs without touching disk         |
+| `--force`               | Overwrite existing configs, scripts, legacy `.eslintrc*`, and custom dedicated AI rules (creates `.bak` backups)  |
+| `--framework <name>`    | Override detected framework (`vite`, `nextjs`, `elysia`, or `generic`)                                            |
+| `--config-format <fmt>` | Target ESLint config format (`auto`, `esm`, `cjs`, `ts`, `js`, `mjs`, `mts`, or `cts`; adds `jiti` on Node <24.3) |
+| `--ai-tools <list>`     | Target specific AI tools (`agents`, `claude`, `copilot`, `cursor`, `windsurf`, `kiro`, or `all`)                  |
+| `--preset <name>`       | ESLint and AI guardrails preset (`relaxed`, `recommended`, or `strict`; default: `recommended`)                   |
+| `--skip-ai-rules`       | Skip detecting and generating AI assistant rule files                                                             |
+| `--skip-install`        | Skip installing missing devDependencies                                                                           |
+| `-v`, `--version`       | Show package version                                                                                              |
+| `-h`, `--help`          | Show CLI usage and flag help                                                                                      |
 
 ```bash
 # Preview planned changes without modifying files
 npx ai-guardrails init --dry-run
 
+# Generate a native CommonJS or TypeScript flat config
+npx ai-guardrails init --config-format cjs
+npx ai-guardrails init --config-format ts
+
 # Configure specific AI tools with the strict preset
 npx ai-guardrails init --ai-tools cursor,claude,agents --preset strict
+
+# Sync AI rule files to a new preset on day 2
+npx ai-guardrails sync --preset strict --yes
 
 # Run unattended in CI or scripts
 npx ai-guardrails init --yes --skip-ai-rules

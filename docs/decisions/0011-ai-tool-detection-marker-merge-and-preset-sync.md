@@ -1,4 +1,4 @@
-# ADR-0010: AI tool auto-detection, marker-delimited merging, and preset threshold sync
+# ADR-0011: AI tool auto-detection, marker-delimited merging, and preset threshold sync
 
 ## Status
 

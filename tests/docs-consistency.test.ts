@@ -252,7 +252,10 @@ const extractAdrStatus = (markdown: string, fileName: string): string => {
     throw new Error(`Empty "## Status" section in ${fileName}`);
   }
 
-  return firstLine;
+  return firstLine
+    .replace(/\[([^\]]+)\]\([^)]+\)/gu, '$1')
+    .replace(/\s*\([^)]*\)\s*$/u, '')
+    .trim();
 };
 
 describe('documentation consistency', () => {
@@ -278,7 +281,7 @@ describe('documentation consistency', () => {
   it('matches each docs/rules/*.md header metadata, meta.docs.url, and schema options against live rules', () => {
     for (const ruleName of RULE_NAMES) {
       const rule = rules[ruleName];
-      const expectedUrl = `https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/blob/main/docs/rules/${ruleName}.md`;
+      const expectedUrl = `https://eslint-ai-guardrails.vercel.app/docs/${ruleName}`;
       expect(rule.meta.docs?.url).toBe(expectedUrl);
 
       const docPath = path.join(RULES_DOCS_DIR, `${ruleName}.md`);

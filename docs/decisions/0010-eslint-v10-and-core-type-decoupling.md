@@ -1,4 +1,4 @@
-# ADR-0009: ESLint v10 support and `eslint` core public type decoupling
+# ADR-0010: ESLint v10 support and `eslint` core public type decoupling
 
 ## Status
 
@@ -57,6 +57,6 @@ Supersede `ADR-0002` by supporting ESLint v8, v9, and v10 in a single package re
 ## Consequences
 
 - **Positive**: Downstream projects on ESLint v8, v9, and v10 can install and type-check the plugin without needing `@typescript-eslint/utils` installed.
-- **Positive**: `ADR-0005` remains fully accurate: zero runtime `dependencies`, with `@typescript-eslint/utils` scoped exclusively to `devDependencies`.
+- **Positive**: The ESLint plugin runtime (`src/index.ts`) remains zero-dependency (`ADR-0005`, as refined for the CLI in `ADR-0009`), with `@typescript-eslint/utils` scoped exclusively to `devDependencies`.
 - **Negative / Trade-offs**: `src/index.ts` maintains a narrow type cast (`as unknown as GuardrailsRuleModule`) between internal `@typescript-eslint/utils` rule definitions and public `eslint` core `Rule.RuleModule` types.
 - **Follow-up**: Keep `npx publint --pack npm`, `npx @arethetypeswrong/cli --pack`, and `npm run test:smoke` in CI to guard against accidental `@typescript-eslint/utils` leakage into public `.d.ts` / `.d.mts` exports or regressions across ESLint v8/v9/v10.

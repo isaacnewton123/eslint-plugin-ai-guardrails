@@ -2,7 +2,7 @@
 
 ## Status
 
-Superseded by ADR-0009
+Superseded by ADR-0010
 
 ## Date
 

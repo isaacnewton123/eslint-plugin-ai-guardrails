@@ -109,7 +109,7 @@ describe('plugin exports', () => {
     }
   });
 
-  it('each rule has required meta fields and valid docs.url matching docs/rules/<name>.md', () => {
+  it('each rule has required meta fields and valid docs.url matching the docs site and docs/rules/<name>.md', () => {
     type AnyRuleModule = TSESLint.RuleModule<string, readonly object[]>;
     const rules = plugin.rules as Record<string, AnyRuleModule>;
     const docsDir = path.join(__dirname, '..', 'docs', 'rules');
@@ -123,8 +123,8 @@ describe('plugin exports', () => {
       expect(r.meta.docs?.url).toBeDefined();
 
       const parsedUrl = new URL(r.meta.docs?.url as string);
-      expect(parsedUrl.protocol).toBe('https:');
-      expect(parsedUrl.pathname.endsWith(`/docs/rules/${ruleName}.md`)).toBe(true);
+      expect(parsedUrl.origin).toBe('https://eslint-ai-guardrails.vercel.app');
+      expect(parsedUrl.pathname).toBe(`/docs/${ruleName}`);
       expect(fs.existsSync(path.join(docsDir, `${ruleName}.md`))).toBe(true);
 
       expect(r.meta.schema).toBeDefined();

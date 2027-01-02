@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Partially superseded by [ADR-0009](0009-cli-v2-ast-config-merge-and-sync.md) (non-destructive previews, `.bak` backups, and `--force` remain in place; safe mode now performs AST-based merging on supported `eslint.config.*` files with honest fallback)
 
 ## Date
 
@@ -59,4 +59,4 @@ Split `ai-guardrails init` into a pure planning phase (`buildInitPlan` in `src/c
 
 ## Addendum (2027-01-02)
 
-See [ADR-0010](0010-ai-tool-detection-marker-merge-and-preset-sync.md) for a targeted refinement to AI rule file handling in default safe mode: shared Markdown instruction files (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`) are now updated via idempotent marker-delimited merging (`<!-- ai-guardrails:start -->` / `<!-- ai-guardrails:end -->`) with a `.bak` backup created before writing, rather than being skipped unconditionally. Existing configuration files (`eslint.config.*`, `vite.config.ts`, `tsconfig*.json`), `package.json` scripts, legacy `.eslintrc*` files, and dedicated AI rule files (`.cursor/rules/ai-guardrails.mdc`, `.windsurf/rules/ai-guardrails.md`, `.kiro/steering/ai-guardrails.md`) continue to follow the original safe-mode skip-unless-`--force` behavior documented above.
+See [ADR-0011](0011-ai-tool-detection-marker-merge-and-preset-sync.md) for a targeted refinement to AI rule file handling in default safe mode: shared Markdown instruction files (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`) are updated via idempotent marker-delimited merging (`<!-- ai-guardrails:start -->` / `<!-- ai-guardrails:end -->`) with a `.bak` backup created before writing, rather than being skipped unconditionally. See also [ADR-0009](0009-cli-v2-ast-config-merge-and-sync.md) for subsequent CLI v2 AST-based merging of `eslint.config.*` files and managed markers in dedicated AI rule files.
