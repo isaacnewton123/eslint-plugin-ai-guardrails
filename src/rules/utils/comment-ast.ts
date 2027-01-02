@@ -1,13 +1,6 @@
 import { TSESTree } from '@typescript-eslint/utils';
 
-type AstChild =
-  | TSESTree.Node
-  | TSESTree.Node[]
-  | string
-  | number
-  | boolean
-  | null
-  | undefined;
+type AstChild = TSESTree.Node | TSESTree.Node[] | string | number | boolean | null | undefined;
 
 /** Cached identifier tokens and remaining DFS stack for one AST statement. */
 export interface StatementTokenState {
@@ -19,10 +12,7 @@ export interface StatementTokenState {
 export type VisitorKeysMap = Record<string, readonly string[] | undefined>;
 
 const isAstNode = (value: AstChild): value is TSESTree.Node =>
-  typeof value === 'object' &&
-  value !== null &&
-  !Array.isArray(value) &&
-  'type' in value;
+  typeof value === 'object' && value !== null && !Array.isArray(value) && 'type' in value;
 
 /** Normalizes arbitrary text into lowercase alphanumeric word tokens. */
 export const extractWords = (input: string): string[] =>

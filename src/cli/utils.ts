@@ -27,10 +27,17 @@ const isPathInside = (root: string, candidate: string): boolean => {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 };
 
+const splitRelSegments = (relPath: string): string[] =>
+  relPath.split(path.sep).filter((segment) => segment.length > 0 && segment !== '.');
+
+const failPath = (msg: string, root: string, cur: string, rel: string): never => {
+  throw new Error(`${msg}: ${path.relative(root, cur) || rel}`);
+};
+
 const assertSafePathSegments = (rootReal: string, relPath: string): void => {
   // Walk segment-by-segment with lstatSync so symlinks cannot escape rootReal
   // before reaching the target path.
-  const segments = relPath.split(path.sep).filter((segment) => segment.length > 0 && segment !== '.');
+  const segments = splitRelSegments(relPath);
   let current = rootReal;
   for (let i = 0; i < segments.length; i += 1) {
     current = path.join(current, segments[i]);
@@ -46,20 +53,17 @@ const assertSafePathSegments = (rootReal: string, relPath: string): void => {
     }
 
     if (stat.isSymbolicLink()) {
-      const offendingRel = path.relative(rootReal, current) || relPath;
-      throw new Error(`Refusing to follow symbolic link: ${offendingRel}`);
+      failPath('Refusing to follow symbolic link', rootReal, current, relPath);
     }
 
     if (!isLast && !stat.isDirectory()) {
-      const offendingRel = path.relative(rootReal, current) || relPath;
-      throw new Error(`Expected directory along path: ${offendingRel}`);
+      failPath('Expected directory along path', rootReal, current, relPath);
     }
 
     if (stat.isDirectory()) {
       const currentReal = fs.realpathSync(current);
       if (!isPathInside(rootReal, currentReal)) {
-        const offendingRel = path.relative(rootReal, current) || relPath;
-        throw new Error(`Refusing to access path outside workspace: ${offendingRel}`);
+        failPath('Refusing to access path outside workspace', rootReal, current, relPath);
       }
     }
   }
@@ -102,8 +106,7 @@ export const resolveSafePath = (
 };
 
 const ensureSafeParentDir = (rootReal: string, relPath: string): void => {
-  const segments = relPath.split(path.sep).filter((segment) => segment.length > 0 && segment !== '.');
-  const dirSegments = segments.slice(0, -1);
+  const dirSegments = splitRelSegments(relPath).slice(0, -1);
   let current = rootReal;
 
   for (const segment of dirSegments) {
@@ -124,21 +127,18 @@ const ensureSafeParentDir = (rootReal: string, relPath: string): void => {
     }
 
     if (stat.isSymbolicLink()) {
-      const offendingRel = path.relative(rootReal, current) || relPath;
-      throw new Error(`Refusing to follow symbolic link: ${offendingRel}`);
+      failPath('Refusing to follow symbolic link', rootReal, current, relPath);
     }
 
     if (!stat.isDirectory()) {
-      const offendingRel = path.relative(rootReal, current) || relPath;
-      throw new Error(`Expected directory along path: ${offendingRel}`);
+      failPath('Expected directory along path', rootReal, current, relPath);
     }
   }
 
   // Verify the final parent resolves inside rootReal against TOCTOU races.
   const parentReal = fs.realpathSync(current);
   if (!isPathInside(rootReal, parentReal)) {
-    const offendingRel = path.relative(rootReal, current) || relPath;
-    throw new Error(`Refusing to access path outside workspace: ${offendingRel}`);
+    failPath('Refusing to access path outside workspace', rootReal, current, relPath);
   }
 };
 
@@ -268,7 +268,7 @@ export const detectProject = (cwd: string, pkg: PackageJson): DetectedProject =>
   return {
     isVite: Boolean(deps.vite) || fileExists(cwd, 'vite.config.ts'),
     isNext: Boolean(deps.next),
-    isElysia: Boolean(deps.elysia),
+    isElysia: Boolean(deps.elysia)
   };
 };
 

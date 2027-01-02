@@ -23,7 +23,9 @@ const logScriptActions = (plan: InitPlan): void => {
     if (item.action === 'add') {
       console.log(c.green(`  + add "${item.key}": "${item.value}"`));
     } else if (item.action === 'overwrite') {
-      console.log(c.yellow(`  ~ overwrite "${item.key}": "${item.value}" (backup: package.json.bak)`));
+      console.log(
+        c.yellow(`  ~ overwrite "${item.key}": "${item.value}" (backup: package.json.bak)`)
+      );
     } else {
       console.log(c.cyan(`  - skip "${item.key}" (exists; preserved)`));
     }
@@ -92,14 +94,18 @@ export const printManualHints = (plan: InitPlan): void => {
     if (file.manualHint) {
       console.log(file.manualHint.trimEnd());
     } else {
-      console.log(`  Review and merge recommended settings, or re-run with --force (creates ${file.path}.bak).`);
+      console.log(
+        `  Review and merge recommended settings, or re-run with --force (creates ${file.path}.bak).`
+      );
     }
   }
 
   if (preservedLegacy.length > 0) {
     const names = preservedLegacy.map((item) => item.path).join(', ');
     console.log(c.bold(`\n• Legacy config(s) preserved (${names}):`));
-    console.log('  ESLint v9 flat config ignores .eslintrc*. Remove them after migrating or re-run with --force.');
+    console.log(
+      '  ESLint v9 flat config ignores .eslintrc*. Remove them after migrating or re-run with --force.'
+    );
   }
 
   if (skippedScripts.length > 0) {

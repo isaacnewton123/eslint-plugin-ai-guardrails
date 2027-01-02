@@ -9,7 +9,7 @@ import {
   readText,
   removeFileIfExists,
   writeJson,
-  writeText,
+  writeText
 } from '../src/cli/utils';
 
 describe('CLI safe workspace file helpers', () => {
@@ -108,7 +108,7 @@ describe('CLI safe workspace file helpers', () => {
     writeJson(workspaceDir, 'config/data.json', { ok: true, count: 2 });
     expect(readJson<{ ok: boolean; count: number }>(workspaceDir, 'config/data.json')).toEqual({
       ok: true,
-      count: 2,
+      count: 2
     });
 
     expect(readJson(workspaceDir, 'does-not-exist.json')).toBeNull();
@@ -127,7 +127,7 @@ describe('CLI safe workspace file helpers', () => {
       '.windsurf/rules/ai-guardrails.md',
       '.cursor/rules/ai-guardrails.md',
       '.agents/rules/ai-guardrails.md',
-      '.kiro/steering/ai-guardrails.md',
+      '.kiro/steering/ai-guardrails.md'
     ];
 
     for (const rel of expectedFiles) {

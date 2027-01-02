@@ -7,6 +7,5 @@ export interface RuleContextWithSourceCode {
 }
 
 /** Returns SourceCode across both ESLint v8 and v9 rule contexts. */
-export const resolveSourceCode = (
-  context: RuleContextWithSourceCode
-): TSESLint.SourceCode => context.sourceCode ?? context.getSourceCode();
+export const resolveSourceCode = (context: RuleContextWithSourceCode): TSESLint.SourceCode =>
+  context.sourceCode ?? context.getSourceCode();

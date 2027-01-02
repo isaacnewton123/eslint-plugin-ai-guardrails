@@ -28,19 +28,20 @@ export const DEFAULT_CLI_OPTIONS: CliOptions = {
 };
 
 /** Formats the CLI help and usage banner text. */
-export const formatUsage = (): string => [
-  'Usage:',
-  '  npx eslint-plugin-ai-guardrails init [options]',
-  '  npx ai-guardrails init [options]',
-  '',
-  'Options:',
-  '  -y, --yes            Skip interactive confirmation prompt',
-  '      --dry-run        Preview planned changes without modifying files or installing packages',
-  '      --force          Overwrite existing configs, scripts, and AI rules (creates .bak backups)',
-  '      --skip-ai-rules  Skip generating AI assistant rule files',
-  '      --skip-install   Skip installing missing devDependencies',
-  '  -h, --help           Show this help message'
-].join('\n');
+export const formatUsage = (): string =>
+  [
+    'Usage:',
+    '  npx eslint-plugin-ai-guardrails init [options]',
+    '  npx ai-guardrails init [options]',
+    '',
+    'Options:',
+    '  -y, --yes            Skip interactive confirmation prompt',
+    '      --dry-run        Preview planned changes without modifying files or installing packages',
+    '      --force          Overwrite existing configs, scripts, and AI rules (creates .bak backups)',
+    '      --skip-ai-rules  Skip generating AI assistant rule files',
+    '      --skip-install   Skip installing missing devDependencies',
+    '  -h, --help           Show this help message'
+  ].join('\n');
 
 /** Parses raw CLI arguments into a command and validated option flags. */
 export const parseCliArgs = (argv: string[]): ParsedCliArgs => {

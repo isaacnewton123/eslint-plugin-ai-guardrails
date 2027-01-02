@@ -1,8 +1,4 @@
-import {
-  RECOMMENDED_RULES,
-  TYPESCRIPT_FILE_GLOBS,
-  createLegacyConfig
-} from './presets';
+import { RECOMMENDED_RULES, TYPESCRIPT_FILE_GLOBS, createLegacyConfig } from './presets';
 
 /** Re-exported TypeScript file globs and recommended preset rule defaults. */
 export { TYPESCRIPT_FILE_GLOBS, RECOMMENDED_RULES };
