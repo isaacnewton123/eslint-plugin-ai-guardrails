@@ -815,6 +815,8 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
     expect(strictClaude).toContain('Files must not exceed 200 lines.');
     expect(strictClaude).toContain('Functions must not exceed 30 lines.');
     expect(strictClaude).toContain('BOTH a valid issue tracker link AND a `YYYY-MM-DD`');
+    expect(strictClaude).toContain('TODO(YYYY-MM-DD)');
+    expect(strictClaude).not.toMatch(/\b2026-\d{2}-\d{2}\b/);
     expect(strictClaude.match(/<!-- ai-guardrails:start -->/g)?.length).toBe(1);
     expect(strictClaude.match(/<!-- ai-guardrails:end -->/g)?.length).toBe(1);
 

@@ -114,7 +114,7 @@ export const renderAiInstruction = (preset: PresetName = 'recommended'): string 
 
   const todoRule =
     requireTodoReference && requireTodoDate
-      ? 'If you must add a TODO, it MUST include BOTH a valid issue tracker link AND a `YYYY-MM-DD` deadline date (e.g., `// TODO(2026-12-31): https://github.com/user/repo/issues/123`).'
+      ? 'If you must add a TODO, it MUST include BOTH a valid issue tracker link AND a `YYYY-MM-DD` deadline date (e.g., `// TODO(YYYY-MM-DD): https://github.com/user/repo/issues/123`).'
       : 'If you must add a TODO, it MUST include a valid issue tracker link or `YYYY-MM-DD` deadline date (e.g., `// TODO: https://github.com/user/repo/issues/123`).';
 
   return [
