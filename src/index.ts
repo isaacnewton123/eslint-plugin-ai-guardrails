@@ -21,7 +21,7 @@ const configs = {
 
 /**
  * Lazily resolve @typescript-eslint/parser to avoid hard crashes when the
- * peer dependency is not yet installed (e.g. during `npx eslint-plugin-ai-guardrails init`).
+ * peer dependency is not yet installed (e.g. during `init`).
  */
 const loadParser = (): TSESLint.Linter.ParserModule | undefined => {
   try {

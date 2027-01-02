@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+staged_files="$(git diff --cached --name-only --diff-filter=ACMR)"
+
+disallowed=""
+for file in $staged_files; do
+  case "$file" in
+    test-output.txt|*/test-output.txt|bun.lock|*/bun.lock|bun.lockb|*/bun.lockb|*.log|*.tgz)
+      disallowed="${disallowed}${file}\n"
+      ;;
+  esac
+done
+
+if [ -n "$disallowed" ]; then
+  printf "Error: Disallowed artifact(s) staged for commit:\n%b\n" "$disallowed" >&2
+  printf "Remove them from the index with 'git reset HEAD <file>' before committing.\n" >&2
+  exit 1
+fi
+
+npx lint-staged

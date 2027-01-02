@@ -18,6 +18,129 @@ import {
 } from './cli/utils';
 import { generateAiRules } from './cli/ai-rules';
 
+type PackageManager = ReturnType<typeof detectPackageManager>;
+
+const LEGACY_ESLINT_FILES = [
+  '.eslintrc',
+  '.eslintrc.json',
+  '.eslintrc.js',
+  '.eslintrc.cjs',
+  '.eslintrc.yaml',
+  '.eslintrc.yml'
+];
+
+const confirmOverwrite = async (): Promise<boolean> => {
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout
+  });
+
+  let answer: string;
+  try {
+    answer = await rl.question(
+      c.yellow(
+        '⚠️ WARNING: This will overwrite your existing configs to match AI-Guardrails standards. Proceed? (y/n): '
+      )
+    );
+  } finally {
+    rl.close();
+  }
+
+  const normalized = answer.toLowerCase();
+  return normalized === 'y' || normalized === 'yes';
+};
+
+const updatePackageScripts = (
+  cwd: string,
+  pkg: PackageJson,
+  scripts: Record<string, string>
+): void => {
+  pkg.scripts = { ...(pkg.scripts || {}), ...scripts };
+  writeJson(cwd, 'package.json', pkg);
+  console.log(c.green('Patching package.json... Done!'));
+};
+
+const removeLegacyEslint = (cwd: string): void => {
+  LEGACY_ESLINT_FILES.forEach((f) => removeFileIfExists(cwd, f));
+};
+
+const applyViteSetup = (cwd: string, pkg: PackageJson, pm: PackageManager): void => {
+  console.log(c.cyan('🛠️  Vite configuration detected. Applying Vite templates...'));
+
+  writeText(cwd, 'vite.config.ts', TPLS.vite.viteConfigTs);
+  console.log(c.green('Patching vite.config.ts... Done!'));
+
+  removeLegacyEslint(cwd);
+  writeText(cwd, 'eslint.config.js', TPLS.vite.eslintConfigJs);
+  console.log(c.green('Patching eslint.config.js... Done!'));
+
+  writeJson(cwd, 'tsconfig.app.json', TPLS.vite.tsconfigAppJson);
+  console.log(c.green('Patching tsconfig.app.json... Done!'));
+
+  writeJson(cwd, 'tsconfig.node.json', TPLS.vite.tsconfigNodeJson);
+  console.log(c.green('Patching tsconfig.node.json... Done!'));
+
+  writeText(cwd, 'tsconfig.json', TPLS.vite.tsconfigJson);
+  console.log(c.green('Patching tsconfig.json... Done!'));
+
+  updatePackageScripts(cwd, pkg, TPLS.vite.packageScripts);
+  ensureDeps(cwd, pkg, pm, [
+    'vite-plugin-checker',
+    'globals',
+    'eslint-plugin-react-hooks',
+    'eslint-plugin-react-refresh'
+  ]);
+};
+
+const applyNextSetup = (cwd: string, pkg: PackageJson, pm: PackageManager): void => {
+  console.log(c.cyan('🛠️  Next.js configuration detected. Applying Next.js templates...'));
+
+  removeLegacyEslint(cwd);
+  writeText(cwd, 'eslint.config.mjs', TPLS.nextjs.eslintConfigMjs);
+  console.log(c.green('Patching eslint.config.mjs... Done!'));
+
+  updatePackageScripts(cwd, pkg, TPLS.nextjs.packageScripts);
+  ensureDeps(cwd, pkg, pm, [
+    'globals',
+    'eslint-plugin-react-hooks',
+    'eslint-plugin-react-refresh'
+  ]);
+};
+
+const applyElysiaSetup = (cwd: string, pkg: PackageJson, pm: PackageManager): void => {
+  console.log(c.cyan('🛠️  Elysia configuration detected. Applying Elysia templates...'));
+
+  removeLegacyEslint(cwd);
+  writeText(cwd, 'eslint.config.mjs', TPLS.elysia.eslintConfigMjs);
+  console.log(c.green('Patching eslint.config.mjs... Done!'));
+
+  updatePackageScripts(cwd, pkg, TPLS.elysia.packageScripts);
+  ensureDeps(cwd, pkg, pm);
+};
+
+const applyGenericSetup = (cwd: string, pkg: PackageJson, pm: PackageManager): void => {
+  console.log(c.cyan('🛠️  Generic/NestJS configuration detected. Applying base templates...'));
+
+  const configPath = fileExists(cwd, 'eslint.config.js')
+    ? 'eslint.config.js'
+    : 'eslint.config.mjs';
+  if (!fileExists(cwd, configPath)) {
+    writeText(cwd, configPath, TPLS.elysia.eslintConfigMjs);
+  } else {
+    const content = readText(cwd, configPath);
+    if (!content.includes('eslint-plugin-ai-guardrails')) {
+      writeText(cwd, configPath, content + TPLS.generic.eslintConfigAppend);
+    }
+  }
+  console.log(c.green(`Patching ${configPath}... Done!`));
+
+  updatePackageScripts(cwd, pkg, {
+    lint: 'eslint .',
+    typecheck: 'tsc --noEmit'
+  });
+  ensureDeps(cwd, pkg, pm);
+};
+
 const runInit = async (cwd: string) => {
   if (!fileExists(cwd, 'package.json')) {
     console.error(c.red('❌ package.json not found. Please run this command in the root of your Node.js project.'));
@@ -26,21 +149,8 @@ const runInit = async (cwd: string) => {
 
   console.log(c.magenta(c.bold(`\n🚀 AI-Guardrails Init - Let's clean up your code vibe!\n`)));
 
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
-
-  let answer: string;
-  try {
-    answer = await rl.question(
-      c.yellow('⚠️ WARNING: This will overwrite your existing configs to match AI-Guardrails standards. Proceed? (y/n): ')
-    );
-  } finally {
-    rl.close();
-  }
-
-  if (answer.toLowerCase() !== 'y' && answer.toLowerCase() !== 'yes') {
+  const confirmed = await confirmOverwrite();
+  if (!confirmed) {
     console.log(c.cyan('Operation cancelled. Your vibe remains untouched. 😎'));
     process.exit(0);
   }
@@ -54,77 +164,14 @@ const runInit = async (cwd: string) => {
   const detected = detectProject(cwd, pkg);
   const pm = detectPackageManager(cwd);
 
-  const updateScripts = (scripts: Record<string, string>) => {
-    pkg.scripts = { ...(pkg.scripts || {}), ...scripts };
-    writeJson(cwd, 'package.json', pkg);
-    console.log(c.green('Patching package.json... Done!'));
-  };
-
-  const removeLegacyEslint = () => {
-    ['.eslintrc', '.eslintrc.json', '.eslintrc.js', '.eslintrc.cjs', '.eslintrc.yaml', '.eslintrc.yml'].forEach((f) =>
-      removeFileIfExists(cwd, f)
-    );
-  };
-
   if (detected.isVite) {
-    console.log(c.cyan('🛠️  Vite configuration detected. Applying Vite templates...'));
-
-    writeText(cwd, 'vite.config.ts', TPLS.vite.viteConfigTs);
-    console.log(c.green('Patching vite.config.ts... Done!'));
-
-    removeLegacyEslint();
-    writeText(cwd, 'eslint.config.js', TPLS.vite.eslintConfigJs);
-    console.log(c.green('Patching eslint.config.js... Done!'));
-
-    writeJson(cwd, 'tsconfig.app.json', TPLS.vite.tsconfigAppJson);
-    console.log(c.green('Patching tsconfig.app.json... Done!'));
-
-    writeJson(cwd, 'tsconfig.node.json', TPLS.vite.tsconfigNodeJson);
-    console.log(c.green('Patching tsconfig.node.json... Done!'));
-
-    writeText(cwd, 'tsconfig.json', TPLS.vite.tsconfigJson);
-    console.log(c.green('Patching tsconfig.json... Done!'));
-
-    updateScripts(TPLS.vite.packageScripts);
-    ensureDeps(cwd, pkg, pm, ['vite-plugin-checker', 'globals', 'eslint-plugin-react-hooks', 'eslint-plugin-react-refresh']);
+    applyViteSetup(cwd, pkg, pm);
   } else if (detected.isNext) {
-    console.log(c.cyan('🛠️  Next.js configuration detected. Applying Next.js templates...'));
-
-    removeLegacyEslint();
-    writeText(cwd, 'eslint.config.mjs', TPLS.nextjs.eslintConfigMjs);
-    console.log(c.green('Patching eslint.config.mjs... Done!'));
-
-    updateScripts(TPLS.nextjs.packageScripts);
-    ensureDeps(cwd, pkg, pm, ['globals', 'eslint-plugin-react-hooks', 'eslint-plugin-react-refresh']);
+    applyNextSetup(cwd, pkg, pm);
   } else if (detected.isElysia) {
-    console.log(c.cyan('🛠️  Elysia configuration detected. Applying Elysia templates...'));
-
-    removeLegacyEslint();
-    writeText(cwd, 'eslint.config.mjs', TPLS.elysia.eslintConfigMjs);
-    console.log(c.green('Patching eslint.config.mjs... Done!'));
-
-    updateScripts(TPLS.elysia.packageScripts);
-    ensureDeps(cwd, pkg, pm);
+    applyElysiaSetup(cwd, pkg, pm);
   } else {
-    console.log(c.cyan('🛠️  Generic/NestJS configuration detected. Applying base templates...'));
-
-    // Generic fallback
-    const configPath = fileExists(cwd, 'eslint.config.js') ? 'eslint.config.js' : 'eslint.config.mjs';
-    if (!fileExists(cwd, configPath)) {
-      writeText(cwd, configPath, TPLS.elysia.eslintConfigMjs); // Reuse simple config
-    } else {
-      const content = readText(cwd, configPath);
-      if (!content.includes('eslint-plugin-ai-guardrails')) {
-        writeText(cwd, configPath, content + TPLS.generic.eslintConfigAppend);
-      }
-    }
-    console.log(c.green(`Patching ${configPath}... Done!`));
-
-    updateScripts({
-      lint: "eslint .",
-      typecheck: "tsc --noEmit"
-    });
-    ensureDeps(cwd, pkg, pm);
+    applyGenericSetup(cwd, pkg, pm);
   }
 
   generateAiRules(cwd);

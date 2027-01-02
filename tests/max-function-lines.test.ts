@@ -5,7 +5,9 @@ import * as tsParser from '@typescript-eslint/parser';
 import rule from '../src/rules/max-function-lines';
 
 const ruleTester = new TSESLint.RuleTester({
-  parser: require.resolve('@typescript-eslint/parser')
+  languageOptions: {
+    parser: tsParser
+  }
 });
 
 ruleTester.run('max-function-lines', rule, {

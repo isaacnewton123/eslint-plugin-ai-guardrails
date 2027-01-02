@@ -43,23 +43,44 @@ This project keeps the source free of ambiguous type annotations (no bare `any`,
 
 ## Local Testing
 
-Before submitting a PR, ensure all quality checks pass. The build pipeline enforces strict typing and linting.
+Before submitting a PR, ensure all quality checks pass. The CI pipeline (`.github/workflows/ci.yml`) runs the full verification suite below:
 
 ```bash
 npm install
 
-# 1. Ensure the code is warning-free
-npm run lint
-
-# 2. Compile TypeScript
+# 1. Compile TypeScript and generate CJS/ESM outputs (must run before lint & package checks)
 npm run build
 
-# 3. Run all tests
+# 2. Ensure TypeScript and JavaScript files are warning-free (dogfoods ./dist/index.mjs)
+npm run lint
+
+# 3. Verify package.json version matches built plugin.meta.version
+npm run check:version
+
+# 4. Validate package exports
+npx publint --pack npm
+
+# 5. Validate TypeScript types (requires Node 20 or newer; skipped on Node 18 in CI)
+npx @arethetypeswrong/cli --pack
+
+# 6. Run tarball smoke tests (ESLint v9 flat config, ESLint v8 eslintrc, and CLI bins)
+npm run test:smoke
+
+# 7. Run all Jest unit and integration tests
 npm test
 ```
+
+> **Note**: `npm run build` must run before `npm run lint` on a fresh checkout because `eslint.config.mjs` dogfoods the built plugin at `./dist/index.mjs` against `src/**/*.ts`.
+
+## Pre-Commit Hooks
+
+Running `npm install` automatically sets up Git hooks via Husky (`prepare` script). On every `git commit`, `.husky/pre-commit`:
+
+1. Blocks stray artifacts (`test-output.txt`, `bun.lock`, `bun.lockb`, `*.log`, `*.tgz`) from being committed.
+2. Runs `lint-staged` with `eslint --max-warnings 0` on staged `.ts`, `.js`, and `.mjs` files.
 
 ## PR Guidelines
 
 - Write tests for new rules or CLI logic.
 - Keep PRs focused on a single issue or feature.
-- Run the 3 local testing commands above. If they pass, you're ready to submit!
+- Run the full local verification suite above (all 7 checks). If they pass, you're ready to submit!

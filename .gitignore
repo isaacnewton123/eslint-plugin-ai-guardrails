@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 *.log
+test-output.txt
 *.tgz
 bun.lock
 bun.lockb

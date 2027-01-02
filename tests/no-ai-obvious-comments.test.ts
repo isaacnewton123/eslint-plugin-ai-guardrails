@@ -5,7 +5,9 @@ import * as tsParser from '@typescript-eslint/parser';
 import rule from '../src/rules/no-ai-obvious-comments';
 
 const ruleTester = new TSESLint.RuleTester({
-  parser: require.resolve('@typescript-eslint/parser')
+  languageOptions: {
+    parser: tsParser
+  }
 });
 
 const generateLines = (count: number, content: string = 'const x = 1;'): string => {

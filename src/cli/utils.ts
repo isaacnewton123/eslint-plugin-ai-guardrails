@@ -22,36 +22,7 @@ const isPathInside = (root: string, candidate: string): boolean => {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 };
 
-export const resolveSafePath = (
-  cwd: string,
-  targetPath: string
-): { rootReal: string; safePath: string; relPath: string } => {
-  if (!targetPath || targetPath.includes('\0')) {
-    throw new Error(`Invalid target path: ${targetPath}`);
-  }
-
-  const resolvedCwd = path.resolve(cwd);
-  const rootReal = fs.realpathSync(resolvedCwd);
-  const resolvedTarget = path.resolve(resolvedCwd, targetPath);
-
-  let relPath: string;
-  if (isPathInside(resolvedCwd, resolvedTarget)) {
-    relPath = path.relative(resolvedCwd, resolvedTarget);
-  } else if (isPathInside(rootReal, resolvedTarget)) {
-    relPath = path.relative(rootReal, resolvedTarget);
-  } else {
-    throw new Error(`Refusing to access path outside workspace: ${targetPath}`);
-  }
-
-  if (!relPath) {
-    throw new Error(`Refusing to access workspace root as a file: ${targetPath}`);
-  }
-
-  const safePath = path.resolve(rootReal, relPath);
-  if (!isPathInside(rootReal, safePath)) {
-    throw new Error(`Refusing to access path outside workspace: ${relPath}`);
-  }
-
+const assertSafePathSegments = (rootReal: string, relPath: string): void => {
   const segments = relPath.split(path.sep).filter((segment) => segment.length > 0 && segment !== '.');
   let current = rootReal;
   for (let i = 0; i < segments.length; i += 1) {
@@ -85,6 +56,39 @@ export const resolveSafePath = (
       }
     }
   }
+};
+
+export const resolveSafePath = (
+  cwd: string,
+  targetPath: string
+): { rootReal: string; safePath: string; relPath: string } => {
+  if (!targetPath || targetPath.includes('\0')) {
+    throw new Error(`Invalid target path: ${targetPath}`);
+  }
+
+  const resolvedCwd = path.resolve(cwd);
+  const rootReal = fs.realpathSync(resolvedCwd);
+  const resolvedTarget = path.resolve(resolvedCwd, targetPath);
+
+  let relPath: string;
+  if (isPathInside(resolvedCwd, resolvedTarget)) {
+    relPath = path.relative(resolvedCwd, resolvedTarget);
+  } else if (isPathInside(rootReal, resolvedTarget)) {
+    relPath = path.relative(rootReal, resolvedTarget);
+  } else {
+    throw new Error(`Refusing to access path outside workspace: ${targetPath}`);
+  }
+
+  if (!relPath) {
+    throw new Error(`Refusing to access workspace root as a file: ${targetPath}`);
+  }
+
+  const safePath = path.resolve(rootReal, relPath);
+  if (!isPathInside(rootReal, safePath)) {
+    throw new Error(`Refusing to access path outside workspace: ${relPath}`);
+  }
+
+  assertSafePathSegments(rootReal, relPath);
 
   return { rootReal, safePath, relPath };
 };
