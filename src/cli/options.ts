@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import { type AiRulePlatformId, VALID_AI_RULE_PLATFORMS } from './ai-rules';
 
+/** Parsed boolean flags supported by the `ai-guardrails` CLI. */
 export type CliOptions = {
   yes: boolean;
   dryRun: boolean;
@@ -12,12 +13,14 @@ export type CliOptions = {
   aiRules?: AiRulePlatformId[];
 };
 
+/** Result of parsing CLI argv into a command, flags, and optional error. */
 export type ParsedCliArgs = {
   command?: string;
   options: CliOptions;
   error?: string;
 };
 
+/** Default flag values when no CLI options are supplied. */
 export const DEFAULT_CLI_OPTIONS: CliOptions = {
   yes: false,
   dryRun: false,
@@ -28,6 +31,7 @@ export const DEFAULT_CLI_OPTIONS: CliOptions = {
   version: false
 };
 
+/** Formats the CLI help and usage banner text. */
 export const formatUsage = (): string =>
   [
     'Usage:',
@@ -86,6 +90,7 @@ const PARSE_ARGS_OPTIONS = {
   help: { type: 'boolean', short: 'h', default: false }
 } as const;
 
+/** Parses raw CLI arguments into a command and validated option flags. */
 export const parseCliArgs = (argv: string[]): ParsedCliArgs => {
   try {
     const { values, positionals } = parseArgs({

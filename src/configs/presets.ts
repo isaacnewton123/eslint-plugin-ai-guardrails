@@ -1,7 +1,9 @@
 import type { Linter } from 'eslint';
 
+/** Glob patterns matching TypeScript source files targeted by presets. */
 export const TYPESCRIPT_FILE_GLOBS: readonly string[] = ['**/*.{ts,tsx,mts,cts}'];
 
+/** Relaxed preset with higher line limits and warn severities. */
 export const RELAXED_RULES = {
   'ai-guardrails/max-file-lines': ['warn', { max: 500 }],
   'ai-guardrails/max-function-lines': ['warn', { max: 80 }],
@@ -9,6 +11,7 @@ export const RELAXED_RULES = {
   'ai-guardrails/no-ai-obvious-comments': 'warn'
 } satisfies Linter.RulesRecord;
 
+/** Default severity levels for all rules in the recommended preset. */
 export const RECOMMENDED_RULES = {
   'ai-guardrails/max-file-lines': 'warn',
   'ai-guardrails/max-function-lines': 'warn',
@@ -16,6 +19,7 @@ export const RECOMMENDED_RULES = {
   'ai-guardrails/no-ai-obvious-comments': 'warn'
 } satisfies Linter.RulesRecord;
 
+/** Strict preset enforcing tighter limits, dated TODOs, and error levels. */
 export const STRICT_RULES = {
   'ai-guardrails/max-file-lines': ['error', { max: 200 }],
   'ai-guardrails/max-function-lines': ['error', { max: 30 }],
@@ -37,6 +41,7 @@ const cloneValue = (value: unknown): unknown => {
   return value;
 };
 
+/** Deep-clones a preset rules record so consumers cannot mutate defaults. */
 export const cloneRules = (rules: Linter.RulesRecord): Linter.RulesRecord => {
   const cloned: Linter.RulesRecord = {};
   for (const [ruleName, ruleEntry] of Object.entries(rules)) {
@@ -45,6 +50,7 @@ export const cloneRules = (rules: Linter.RulesRecord): Linter.RulesRecord => {
   return cloned;
 };
 
+/** Builds an ESLint v8 legacy config object targeting TypeScript files. */
 export const createLegacyConfig = (rules: Linter.RulesRecord): Linter.LegacyConfig => ({
   plugins: ['ai-guardrails'],
   overrides: [

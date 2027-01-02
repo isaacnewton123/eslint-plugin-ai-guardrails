@@ -1,10 +1,12 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 
+/** Callback returning effective lines within an inclusive 1-based range. */
 export type EffectiveLineCounter = (startLine?: number, endLine?: number) => number;
 
 const getSourceLines = (sourceCode: TSESLint.SourceCode): readonly string[] =>
   sourceCode.lines ?? sourceCode.getText().split(/\r?\n/u);
 
+/** Builds a prefix-sum table for O(1) effective-line range queries. */
 export const createEffectiveLineCounter = (
   sourceCode: TSESLint.SourceCode,
   skipBlankLines: boolean,
@@ -25,6 +27,7 @@ export const createEffectiveLineCounter = (
     };
   }
 
+  // 1-indexed flags (index 0 unused) align directly with ESTree line numbers.
   const ignoredFlags = new Uint8Array(totalLines + 1);
 
   if (skipBlankLines) {
@@ -48,12 +51,14 @@ export const createEffectiveLineCounter = (
     }
   }
 
+  // 1-indexed prefix sums enable O(1) range sums via end minus (start - 1).
   const ignoredPrefix = new Int32Array(totalLines + 1);
   for (let line = 1; line <= totalLines; line += 1) {
     ignoredPrefix[line] = ignoredPrefix[line - 1] + ignoredFlags[line];
   }
 
   return (startLine = 1, endLine = totalLines): number => {
+    // Clamp out-of-bounds lines so prefix lookups stay inside typed arrays.
     const clampedStart = Math.max(1, startLine);
     const clampedEnd = Math.min(totalLines, endLine);
     if (clampedEnd < clampedStart) {
@@ -65,6 +70,7 @@ export const createEffectiveLineCounter = (
   };
 };
 
+/** Computes effective line totals for an entire file or bounded line span. */
 export const countEffectiveLines = (
   sourceCode: TSESLint.SourceCode,
   skipBlankLines: boolean,

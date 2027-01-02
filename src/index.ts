@@ -17,7 +17,8 @@ type GuardrailsRuleModule = Rule.RuleModule & {
   meta: NonNullable<Rule.RuleModule['meta']>;
 };
 
-const rules: {
+/** All ESLint rule modules provided by eslint-plugin-ai-guardrails. */
+export const rules: {
   'max-file-lines': GuardrailsRuleModule;
   'max-function-lines': GuardrailsRuleModule;
   'no-orphan-todos': GuardrailsRuleModule;
@@ -29,7 +30,8 @@ const rules: {
   'no-ai-obvious-comments': noAiObviousComments as unknown as GuardrailsRuleModule
 };
 
-const configs: {
+/** Legacy ESLint v8 configs (relaxed, recommended, strict). */
+export const configs: {
   relaxed: Linter.LegacyConfig;
   recommended: Linter.LegacyConfig;
   strict: Linter.LegacyConfig;
@@ -152,6 +154,10 @@ const plugin: PluginWithMeta = Object.assign(pluginBase, {
   flatConfigs: buildFlatConfigs(pluginBase)
 });
 
+/**
+ * ESLint plugin for v8 legacy and v9 flat configs with lazy parser loading.
+ */
 export default plugin;
-export { rules, configs };
+
+/** ESLint v9 flat configs with lazy `@typescript-eslint/parser` loading. */
 export const flatConfigs = plugin.flatConfigs;

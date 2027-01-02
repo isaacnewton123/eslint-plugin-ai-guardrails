@@ -1,5 +1,6 @@
 import type { JSONSchema4 } from '@typescript-eslint/utils/json-schema';
 
+/** User-configurable options for the `no-ai-obvious-comments` rule. */
 export interface NoAiObviousCommentsOptions {
   maxLineLength?: number;
   maxDensity?: number;
@@ -16,6 +17,7 @@ export interface NoAiObviousCommentsOptions {
   checkObviousComments?: boolean;
 }
 
+/** Normalized rule options with defaults applied and RegExp compiled. */
 export interface ResolvedObviousCommentsOptions {
   maxLineLength: number;
   maxDensity: number;
@@ -32,6 +34,7 @@ export interface ResolvedObviousCommentsOptions {
   checkObviousComments: boolean;
 }
 
+/** Default thresholds and check toggles for `no-ai-obvious-comments`. */
 export const DEFAULT_OBVIOUS_COMMENTS_OPTIONS: Required<
   Omit<NoAiObviousCommentsOptions, 'ignorePattern'>
 > = {
@@ -49,6 +52,7 @@ export const DEFAULT_OBVIOUS_COMMENTS_OPTIONS: Required<
   checkObviousComments: true
 };
 
+/** JSON Schema validating `no-ai-obvious-comments` rule configuration. */
 export const OBVIOUS_COMMENTS_SCHEMA: JSONSchema4[] = [
   {
     type: 'object',
@@ -84,6 +88,7 @@ const compileIgnorePattern = (pattern: string | undefined): RegExp | undefined =
   }
 };
 
+/** Merges user options with defaults and compiles any `ignorePattern`. */
 export const resolveObviousCommentsOptions = (
   rawOption: NoAiObviousCommentsOptions | undefined
 ): ResolvedObviousCommentsOptions => {

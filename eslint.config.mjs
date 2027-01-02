@@ -9,12 +9,41 @@ import eslintConfigPrettier from 'eslint-config-prettier/flat';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distPluginPath = path.join(__dirname, 'dist', 'index.mjs');
+const nodeMajor = Number(process.versions.node.split('.')[0]);
 
 if (!fs.existsSync(distPluginPath)) {
   throw new Error('dist/index.mjs not found. Run "npm run build" before running "npm run lint".');
 }
 
 const { default: aiGuardrails } = await import(pathToFileURL(distPluginPath).href);
+// eslint-plugin-jsdoc v65+ uses ES2024 /v regex flags (Node >= 20).
+const jsdocConfigs =
+  nodeMajor >= 20
+    ? [
+        {
+          files: ['src/**/*.ts'],
+          plugins: {
+            jsdoc: (await import('eslint-plugin-jsdoc')).default
+          },
+          rules: {
+            'jsdoc/require-jsdoc': [
+              'error',
+              {
+                require: {
+                  ArrowFunctionExpression: false,
+                  ClassDeclaration: false,
+                  ClassExpression: false,
+                  FunctionDeclaration: false,
+                  FunctionExpression: false,
+                  MethodDefinition: false
+                },
+                contexts: ['ExportNamedDeclaration', 'ExportDefaultDeclaration']
+              }
+            ]
+          }
+        }
+      ]
+    : [];
 
 export default [
   {
@@ -53,5 +82,6 @@ export default [
     ...aiGuardrails.flatConfigs.recommended,
     files: ['src/**/*.ts']
   },
+  ...jsdocConfigs,
   eslintConfigPrettier
 ];

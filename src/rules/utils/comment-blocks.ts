@@ -1,5 +1,6 @@
 import type { TSESTree } from '@typescript-eslint/utils';
 
+/** Contiguous group of comments separated only by blank or whitespace lines. */
 export interface CommentBlock {
   comments: TSESTree.Comment[];
   startLine: number;
@@ -29,6 +30,7 @@ const hasOnlyWhitespaceBetween = (
   return true;
 };
 
+/** Groups adjacent comments separated only by whitespace into blocks. */
 export const groupCommentBlocks = (
   allComments: TSESTree.Comment[],
   lines: string[]

@@ -23,10 +23,16 @@ const mjsContent = [
 const dmtsContent = [
   "import type * as CjsIndex from './index.js';",
   '',
+  '/**',
+  ' * ESLint plugin for v8 legacy and v9 flat configs with lazy parser loading.',
+  ' */',
   'declare const plugin: typeof CjsIndex.default;',
   '',
+  '/** All ESLint rule modules provided by eslint-plugin-ai-guardrails. */',
   'export declare const rules: typeof CjsIndex.rules;',
+  '/** Legacy ESLint v8 configs (relaxed, recommended, strict). */',
   'export declare const configs: typeof CjsIndex.configs;',
+  '/** ESLint v9 flat configs with lazy `@typescript-eslint/parser` loading. */',
   'export declare const flatConfigs: typeof CjsIndex.flatConfigs;',
   'export default plugin;',
   ''
