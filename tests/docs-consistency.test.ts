@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Linter } from 'eslint';
 import * as tseslintParser from '@typescript-eslint/parser';
-import plugin from '../src/index';
+import plugin, { rules } from '../src/index';
 import { RECOMMENDED_RULES } from '../src/configs/presets';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -10,9 +10,9 @@ const README_PATH = path.join(REPO_ROOT, 'README.md');
 const RULES_DOCS_DIR = path.join(REPO_ROOT, 'docs', 'rules');
 const DECISIONS_README_PATH = path.join(REPO_ROOT, 'docs', 'decisions', 'README.md');
 
-type RuleName = keyof typeof plugin.rules;
+type RuleName = keyof typeof rules;
 
-const RULE_NAMES = Object.keys(plugin.rules) as RuleName[];
+const RULE_NAMES = Object.keys(rules) as RuleName[];
 
 const getRecommendedSeverity = (ruleName: RuleName): string => {
   const entry = RECOMMENDED_RULES[`ai-guardrails/${ruleName}`];
@@ -195,11 +195,7 @@ const parseRelativeMarkdownLinks = (markdown: string): string[] => {
 
   while ((match = linkRegex.exec(nonCode)) !== null) {
     const href = match[1];
-    if (
-      href.startsWith('http://') ||
-      href.startsWith('https://') ||
-      href.startsWith('mailto:')
-    ) {
+    if (href.startsWith('http://') || href.startsWith('https://') || href.startsWith('mailto:')) {
       continue;
     }
     links.push(href);
@@ -218,7 +214,7 @@ describe('documentation consistency', () => {
 
     for (const row of rows) {
       const ruleName = row.ruleName as RuleName;
-      const rule = plugin.rules[ruleName];
+      const rule = rules[ruleName];
 
       expect(row.defaultSeverity).toBe(getRecommendedSeverity(ruleName));
       expect(row.type).toBe(rule.meta.type);
@@ -230,7 +226,7 @@ describe('documentation consistency', () => {
 
   it('matches each docs/rules/*.md header metadata, meta.docs.url, and schema options against live rules', () => {
     for (const ruleName of RULE_NAMES) {
-      const rule = plugin.rules[ruleName];
+      const rule = rules[ruleName];
       const expectedUrl = `https://github.com/isaacnewton123/eslint-plugin-ai-guardrails/blob/main/docs/rules/${ruleName}.md`;
       expect(rule.meta.docs?.url).toBe(expectedUrl);
 
@@ -250,9 +246,7 @@ describe('documentation consistency', () => {
         expect(headerMatch?.[0]).toContain('**Suggestions**: Yes');
       }
 
-      const schemaEntry = Array.isArray(rule.meta.schema)
-        ? rule.meta.schema[0]
-        : rule.meta.schema;
+      const schemaEntry = Array.isArray(rule.meta.schema) ? rule.meta.schema[0] : rule.meta.schema;
       const schemaProperties =
         schemaEntry &&
         typeof schemaEntry === 'object' &&
@@ -263,16 +257,14 @@ describe('documentation consistency', () => {
           : [];
 
       for (const optionName of schemaProperties) {
-        expect(docContent).toContain(`| \`${optionName}\` |`);
+        const escapedOption = optionName.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+        expect(docContent).toMatch(new RegExp(`^\\|\\s*\`${escapedOption}\`\\s*\\|`, 'mu'));
       }
     }
   });
 
   it('verifies documented Valid and Invalid code blocks for no-orphan-todos', () => {
-    const docContent = fs.readFileSync(
-      path.join(RULES_DOCS_DIR, 'no-orphan-todos.md'),
-      'utf8'
-    );
+    const docContent = fs.readFileSync(path.join(RULES_DOCS_DIR, 'no-orphan-todos.md'), 'utf8');
     const blocks = extractTsCodeBlocksBySubheading(docContent);
 
     const defaultValidBlocks = blocks.filter((b) => b.heading === '✅ Valid');
@@ -305,9 +297,7 @@ describe('documentation consistency', () => {
       const messages = lintRuleExample('no-orphan-todos', block.code);
       const parseErrors = messages.filter((m) => m.fatal);
       expect(parseErrors).toEqual([]);
-      expect(
-        messages.some((m) => m.ruleId === 'ai-guardrails/no-orphan-todos')
-      ).toBe(true);
+      expect(messages.some((m) => m.ruleId === 'ai-guardrails/no-orphan-todos')).toBe(true);
     }
   });
 
@@ -333,9 +323,7 @@ describe('documentation consistency', () => {
       const messages = lintRuleExample('no-ai-obvious-comments', block.code);
       const parseErrors = messages.filter((m) => m.fatal);
       expect(parseErrors).toEqual([]);
-      expect(
-        messages.some((m) => m.ruleId === 'ai-guardrails/no-ai-obvious-comments')
-      ).toBe(true);
+      expect(messages.some((m) => m.ruleId === 'ai-guardrails/no-ai-obvious-comments')).toBe(true);
     }
   });
 
@@ -343,10 +331,7 @@ describe('documentation consistency', () => {
     // Invalid examples in these two guides are abbreviated illustrative snippets
     // (e.g., "// ...hundreds more lines"), so only Valid blocks are executed.
     for (const ruleName of ['max-file-lines', 'max-function-lines'] as const) {
-      const docContent = fs.readFileSync(
-        path.join(RULES_DOCS_DIR, `${ruleName}.md`),
-        'utf8'
-      );
+      const docContent = fs.readFileSync(path.join(RULES_DOCS_DIR, `${ruleName}.md`), 'utf8');
       const blocks = extractTsCodeBlocksBySubheading(docContent);
       const validBlocks = blocks.filter((b) => b.heading.startsWith('✅ Valid'));
       expect(validBlocks.length).toBeGreaterThan(0);

@@ -68,11 +68,7 @@ const EXTRA_DEPS_BY_FRAMEWORK: Record<Framework, string[]> = {
     'eslint-plugin-react-hooks',
     'eslint-plugin-react-refresh'
   ],
-  nextjs: [
-    'globals',
-    'eslint-plugin-react-hooks',
-    'eslint-plugin-react-refresh'
-  ],
+  nextjs: ['globals', 'eslint-plugin-react-hooks', 'eslint-plugin-react-refresh'],
   elysia: [],
   generic: []
 };
@@ -129,8 +125,18 @@ const planFrameworkFiles = (cwd: string, framework: Framework, force: boolean): 
     return [
       planFile(cwd, 'vite.config.ts', TPLS.vite.viteConfigTs, force, VITE_CHECKER_HINT),
       planEslintConfig(cwd, 'eslint.config.js', TPLS.vite.eslintConfigJs, force),
-      planFile(cwd, 'tsconfig.app.json', `${JSON.stringify(TPLS.vite.tsconfigAppJson, null, 2)}\n`, force),
-      planFile(cwd, 'tsconfig.node.json', `${JSON.stringify(TPLS.vite.tsconfigNodeJson, null, 2)}\n`, force),
+      planFile(
+        cwd,
+        'tsconfig.app.json',
+        `${JSON.stringify(TPLS.vite.tsconfigAppJson, null, 2)}\n`,
+        force
+      ),
+      planFile(
+        cwd,
+        'tsconfig.node.json',
+        `${JSON.stringify(TPLS.vite.tsconfigNodeJson, null, 2)}\n`,
+        force
+      ),
       planFile(cwd, 'tsconfig.json', TPLS.vite.tsconfigJson, force)
     ];
   }
@@ -140,8 +146,18 @@ const planFrameworkFiles = (cwd: string, framework: Framework, force: boolean): 
   if (framework === 'elysia') {
     return [planEslintConfig(cwd, 'eslint.config.mjs', TPLS.elysia.eslintConfigMjs, force)];
   }
-  const genericTarget = fileExists(cwd, 'eslint.config.js') ? 'eslint.config.js' : 'eslint.config.mjs';
-  return [planFile(cwd, genericTarget, TPLS.elysia.eslintConfigMjs, force, TPLS.generic.eslintConfigSnippet)];
+  const genericTarget = fileExists(cwd, 'eslint.config.js')
+    ? 'eslint.config.js'
+    : 'eslint.config.mjs';
+  return [
+    planFile(
+      cwd,
+      genericTarget,
+      TPLS.elysia.eslintConfigMjs,
+      force,
+      TPLS.generic.eslintConfigSnippet
+    )
+  ];
 };
 
 const planLegacyRemovals = (cwd: string, force: boolean): RemoveAction[] => {
@@ -157,7 +173,12 @@ const planLegacyRemovals = (cwd: string, force: boolean): RemoveAction[] => {
   return actions;
 };
 
-const planScripts = (pkg: PackageJson, framework: Framework, pm: PackageManager, force: boolean): ScriptAction[] => {
+const planScripts = (
+  pkg: PackageJson,
+  framework: Framework,
+  pm: PackageManager,
+  force: boolean
+): ScriptAction[] => {
   const desired = getFrameworkScripts(framework, pm);
   const existing = pkg.scripts ?? {};
   return Object.entries(desired).map(([key, value]) => {

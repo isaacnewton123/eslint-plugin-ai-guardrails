@@ -24,14 +24,14 @@ For `orphanTodo` violations, this rule provides context-aware ESLint editor sugg
 
 ## Options
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `requireReference` | `boolean` | `true` | Require a URL, `#123` issue, Jira/Linear ticket key (`PROJ-123`), or custom pattern |
-| `requireDate` | `boolean` | `false` | Require a `YYYY-MM-DD` date |
-| `dateFormat` | `string` | `"YYYY-MM-DD"` | Expected date format |
-| `checkExpired` | `boolean` | `true` | Report TODO comments whose `YYYY-MM-DD` deadline is before today (UTC) |
-| `referencePatterns` | `string[]` | `[]` | Additional regex strings accepted as tracking references |
-| `terms` | `string[]` | `["TODO", "FIXME", "HACK"]` | Case-insensitive keywords to enforce |
+| Option              | Type       | Default                     | Description                                                                         |
+| ------------------- | ---------- | --------------------------- | ----------------------------------------------------------------------------------- |
+| `requireReference`  | `boolean`  | `true`                      | Require a URL, `#123` issue, Jira/Linear ticket key (`PROJ-123`), or custom pattern |
+| `requireDate`       | `boolean`  | `false`                     | Require a `YYYY-MM-DD` date                                                         |
+| `dateFormat`        | `string`   | `"YYYY-MM-DD"`              | Expected date format                                                                |
+| `checkExpired`      | `boolean`  | `true`                      | Report TODO comments whose `YYYY-MM-DD` deadline is before today (UTC)              |
+| `referencePatterns` | `string[]` | `[]`                        | Additional regex strings accepted as tracking references                            |
+| `terms`             | `string[]` | `["TODO", "FIXME", "HACK"]` | Case-insensitive keywords to enforce                                                |
 
 ```json
 {

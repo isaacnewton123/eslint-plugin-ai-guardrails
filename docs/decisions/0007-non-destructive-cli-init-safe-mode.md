@@ -13,6 +13,7 @@ Accepted
 Earlier versions of `ai-guardrails init` warned once and unconditionally overwrote existing `vite.config.ts`, `tsconfig*.json`, `eslint.config.*`, and `package.json` scripts while deleting legacy `.eslintrc*` files. In existing projects with customized Vite plugins, TypeScript compiler options, or build scripts, destructive defaults caused accidental data loss and discouraged teams from running `init`. Non-interactive CI environments also needed deterministic behavior without hanging on stdin prompts.
 
 Relevant modules:
+
 - `src/cli.ts` (`runInit`, `confirmProceed`)
 - `src/cli/options.ts` (`parseCliArgs`, `formatUsage`)
 - `src/cli/planner.ts` (`buildInitPlan`, `InitPlan`)
@@ -24,15 +25,18 @@ Relevant modules:
 ## Considered Options
 
 ### Option 1: Plan-first non-destructive safe mode by default, with `--dry-run`, `--yes`, and `--force` (with `.bak` backups)
+
 - **Pros**: Safe to run on mature repositories; creates only missing files and missing `package.json` script keys; prints an exact plan before prompting; prints copy-paste merge snippets for skipped files; creates `.bak` backups before any `--force` overwrite or legacy removal; fails fast on non-interactive EOF stdin unless `--yes` or `--dry-run` is passed.
 - **Cons**: Requires manual merging when a project already has an `eslint.config.*` or `vite.config.ts` and the user does not pass `--force`.
 
 ### Option 2: Keep destructive full-file overwrites by default
+
 - **Pros**: Minimal code; guarantees generated templates match plugin expectations verbatim.
 - **Cons**: Destroys custom user configuration without recovery if the workspace is not clean in Git.
 - **Rejected**: Unacceptable risk of data loss in existing repositories.
 
 ### Option 3: Automatic AST merging of `vite.config.ts` and `eslint.config.*`
+
 - **Pros**: Could patch existing JS/TS config files in place.
 - **Cons**: Violates zero runtime dependencies (ADR-0005), is brittle across arbitrary config styles (factory functions, conditional exports, custom wrappers), and risks producing broken configs.
 - **Rejected**: High complexity and fragility compared to skipping existing files and printing clear merge snippets.
@@ -40,6 +44,7 @@ Relevant modules:
 ## Decision
 
 Split `ai-guardrails init` into a pure planning phase (`buildInitPlan` in `src/cli/planner.ts`), a reporting phase (`printPlanSummary` / `printManualHints` in `src/cli/reporter.ts`), and an execution phase (`executeInitPlan` in `src/cli/executor.ts`):
+
 - Default to **non-destructive safe mode**: create missing files, add missing `package.json` scripts, and skip existing configs, scripts, legacy `.eslintrc*` files, and AI rule files while printing copy-paste integration hints.
 - Support `--dry-run` to inspect the full plan without modifying disk or installing packages.
 - Support `--yes` / `-y` for unattended execution, and exit non-zero on non-interactive EOF stdin if neither `--yes` nor `--dry-run` was supplied.

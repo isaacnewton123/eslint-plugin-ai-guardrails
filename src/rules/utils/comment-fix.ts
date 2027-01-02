@@ -41,14 +41,12 @@ export const getCommentRemovalRange = (
   }
 
   if (afterOnLastLine.trim() === '') {
-    const leadingSpaces =
-      beforeOnFirstLine.length - beforeOnFirstLine.trimEnd().length;
+    const leadingSpaces = beforeOnFirstLine.length - beforeOnFirstLine.trimEnd().length;
     return [first.range[0] - leadingSpaces, last.range[1]];
   }
 
   if (beforeOnFirstLine.trim() === '') {
-    const trailingSpaces =
-      afterOnLastLine.length - afterOnLastLine.trimStart().length;
+    const trailingSpaces = afterOnLastLine.length - afterOnLastLine.trimStart().length;
     return [first.range[0], last.range[1] + trailingSpaces];
   }
 

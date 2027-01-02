@@ -13,6 +13,7 @@ Accepted
 `eslint-plugin-ai-guardrails` runs inside user development environments, pre-commit hooks, and CI pipelines, and also provides an `init` CLI (`dist/cli.js`). Adding runtime third-party packages (`chalk`, `commander`, `fs-extra`, `semver`, etc.) increases install size, slows down `npx` execution, expands the supply-chain attack surface, and risks transitive dependency conflicts across diverse Node.js projects.
 
 Relevant modules:
+
 - `package.json` (no `dependencies` field; `engines.node: ">=18.0.0"`)
 - `src/cli/colors.ts` (ANSI color helpers without `chalk`)
 - `src/cli/options.ts` (CLI argument parsing without `commander`/`yargs`)
@@ -22,10 +23,12 @@ Relevant modules:
 ## Considered Options
 
 ### Option 1: Zero runtime dependencies (Node.js built-ins + peerDependencies only)
+
 - **Pros**: Minimal install footprint, fast `npx` startup, zero transitive runtime CVEs, and full control over filesystem and terminal behavior.
 - **Cons**: Small utilities (ANSI coloring, CLI flag parsing, safe filesystem wrappers) must be written and tested in-house.
 
 ### Option 2: Depend on common CLI/utility packages (`chalk`, `commander`, `fs-extra`, `@typescript-eslint/utils`)
+
 - **Pros**: Less boilerplate for CLI parsing and styling.
 - **Cons**: Pulls dozens of transitive dependencies into every user's `node_modules`, introduces CJS/ESM mismatch issues with ESM-only packages like `chalk` v5, and enlarges supply-chain audit scope.
 - **Rejected**: The plugin and CLI only need standard Node.js `>=18` APIs and TypeScript types (`@typescript-eslint/utils` is used as a `devDependency` for type annotations only).

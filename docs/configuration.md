@@ -34,14 +34,14 @@ By default, `init` runs in **non-destructive safe mode**:
 
 ### CLI Options
 
-| Flag | Description |
-|------|-------------|
-| `-y`, `--yes` | Skip interactive confirmation prompt (for CI/non-interactive shells) |
-| `--dry-run` | Preview planned changes without modifying files or installing packages |
-| `--force` | Back up existing target files to `.bak` and overwrite them (also backs up and removes legacy `.eslintrc*`) |
-| `--skip-ai-rules` | Skip generating AI assistant rule files |
-| `--skip-install` | Skip installing missing devDependencies |
-| `-h`, `--help` | Show CLI usage and flag help |
+| Flag              | Description                                                                                                |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| `-y`, `--yes`     | Skip interactive confirmation prompt (for CI/non-interactive shells)                                       |
+| `--dry-run`       | Preview planned changes without modifying files or installing packages                                     |
+| `--force`         | Back up existing target files to `.bak` and overwrite them (also backs up and removes legacy `.eslintrc*`) |
+| `--skip-ai-rules` | Skip generating AI assistant rule files                                                                    |
+| `--skip-install`  | Skip installing missing devDependencies                                                                    |
+| `-h`, `--help`    | Show CLI usage and flag help                                                                               |
 
 ---
 
@@ -53,9 +53,7 @@ By default, `init` runs in **non-destructive safe mode**:
 // eslint.config.mjs
 import aiGuardrails from 'eslint-plugin-ai-guardrails';
 
-export default [
-  aiGuardrails.flatConfigs.recommended
-];
+export default [aiGuardrails.flatConfigs.recommended];
 ```
 
 ### With `@eslint/js` + `typescript-eslint`
@@ -80,9 +78,7 @@ export default [
 // eslint.config.cjs
 const aiGuardrails = require('eslint-plugin-ai-guardrails');
 
-module.exports = [
-  aiGuardrails.flatConfigs.recommended
-];
+module.exports = [aiGuardrails.flatConfigs.recommended];
 ```
 
 ---
@@ -125,11 +121,11 @@ module.exports = [
 ["warn", { "max": 300, "skipBlankLines": true, "skipComments": false }]
 ```
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `max` | `number` | `300` | Maximum effective lines per file |
-| `skipBlankLines` | `boolean` | `true` | Don't count blank lines |
-| `skipComments` | `boolean` | `false` | Don't count comment lines |
+| Option           | Type      | Default | Description                      |
+| ---------------- | --------- | ------- | -------------------------------- |
+| `max`            | `number`  | `300`   | Maximum effective lines per file |
+| `skipBlankLines` | `boolean` | `true`  | Don't count blank lines          |
+| `skipComments`   | `boolean` | `false` | Don't count comment lines        |
 
 ### `max-function-lines`
 
@@ -137,12 +133,12 @@ module.exports = [
 ["warn", { "max": 50, "skipBlankLines": true, "skipComments": true, "skipSingleLine": false }]
 ```
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `max` | `number` | `50` | Maximum effective lines per function body |
-| `skipBlankLines` | `boolean` | `true` | Don't count blank lines |
-| `skipComments` | `boolean` | `true` | Don't count comment lines |
-| `skipSingleLine` | `boolean` | `false` | Ignore single-line functions |
+| Option           | Type      | Default | Description                               |
+| ---------------- | --------- | ------- | ----------------------------------------- |
+| `max`            | `number`  | `50`    | Maximum effective lines per function body |
+| `skipBlankLines` | `boolean` | `true`  | Don't count blank lines                   |
+| `skipComments`   | `boolean` | `true`  | Don't count comment lines                 |
+| `skipSingleLine` | `boolean` | `false` | Ignore single-line functions              |
 
 ### `no-orphan-todos`
 
@@ -160,14 +156,14 @@ module.exports = [
 ]
 ```
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `requireReference` | `boolean` | `true` | Require a URL, issue (`#123`), ticket key (`PROJ-123`), or custom pattern |
-| `requireDate` | `boolean` | `false` | Require a date in `YYYY-MM-DD` format |
-| `dateFormat` | `string` | `"YYYY-MM-DD"` | Expected date format |
-| `checkExpired` | `boolean` | `true` | Report TODO deadlines that are strictly before today (UTC) |
-| `referencePatterns` | `string[]` | `[]` | Additional regex strings accepted as tracking references |
-| `terms` | `string[]` | `["TODO", "FIXME", "HACK"]` | Case-insensitive comment keywords to enforce |
+| Option              | Type       | Default                     | Description                                                               |
+| ------------------- | ---------- | --------------------------- | ------------------------------------------------------------------------- |
+| `requireReference`  | `boolean`  | `true`                      | Require a URL, issue (`#123`), ticket key (`PROJ-123`), or custom pattern |
+| `requireDate`       | `boolean`  | `false`                     | Require a date in `YYYY-MM-DD` format                                     |
+| `dateFormat`        | `string`   | `"YYYY-MM-DD"`              | Expected date format                                                      |
+| `checkExpired`      | `boolean`  | `true`                      | Report TODO deadlines that are strictly before today (UTC)                |
+| `referencePatterns` | `string[]` | `[]`                        | Additional regex strings accepted as tracking references                  |
+| `terms`             | `string[]` | `["TODO", "FIXME", "HACK"]` | Case-insensitive comment keywords to enforce                              |
 
 ### `no-ai-obvious-comments`
 
@@ -191,21 +187,21 @@ module.exports = [
 ]
 ```
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `maxLineLength` | `number` | `80` | Maximum characters per comment line |
-| `maxDensity` | `number` | `20` | Maximum comment line percentage for normal files |
-| `maxSmallFileDensity` | `number` | `30` | Maximum comment line percentage for small files |
-| `smallFileLineThreshold` | `number` | `50` | Line count below which `maxSmallFileDensity` applies |
-| `maxDocstringLines` | `number` | `10` | Maximum consecutive lines for function docstrings |
-| `maxInlineLines` | `number` | `3` | Maximum consecutive lines for inline comment blocks |
-| `ignoreUrls` | `boolean` | `true` | Skip `maxLineLength` checks on comment lines containing URLs |
-| `ignorePattern` | `string` | `undefined` | Optional regex string to skip `maxLineLength` checks on matching lines |
-| `checkDensity` | `boolean` | `true` | Enable/disable comment density check |
-| `checkLineLength` | `boolean` | `true` | Enable/disable horizontal line length check |
-| `checkVerticalLimits` | `boolean` | `true` | Enable/disable vertical consecutive comment block limits |
-| `checkCommentedOutCode` | `boolean` | `true` | Enable/disable commented-out code detection |
-| `checkObviousComments` | `boolean` | `true` | Enable/disable obvious comment detection |
+| Option                   | Type      | Default     | Description                                                            |
+| ------------------------ | --------- | ----------- | ---------------------------------------------------------------------- |
+| `maxLineLength`          | `number`  | `80`        | Maximum characters per comment line                                    |
+| `maxDensity`             | `number`  | `20`        | Maximum comment line percentage for normal files                       |
+| `maxSmallFileDensity`    | `number`  | `30`        | Maximum comment line percentage for small files                        |
+| `smallFileLineThreshold` | `number`  | `50`        | Line count below which `maxSmallFileDensity` applies                   |
+| `maxDocstringLines`      | `number`  | `10`        | Maximum consecutive lines for function docstrings                      |
+| `maxInlineLines`         | `number`  | `3`         | Maximum consecutive lines for inline comment blocks                    |
+| `ignoreUrls`             | `boolean` | `true`      | Skip `maxLineLength` checks on comment lines containing URLs           |
+| `ignorePattern`          | `string`  | `undefined` | Optional regex string to skip `maxLineLength` checks on matching lines |
+| `checkDensity`           | `boolean` | `true`      | Enable/disable comment density check                                   |
+| `checkLineLength`        | `boolean` | `true`      | Enable/disable horizontal line length check                            |
+| `checkVerticalLimits`    | `boolean` | `true`      | Enable/disable vertical consecutive comment block limits               |
+| `checkCommentedOutCode`  | `boolean` | `true`      | Enable/disable commented-out code detection                            |
+| `checkObviousComments`   | `boolean` | `true`      | Enable/disable obvious comment detection                               |
 
 ---
 

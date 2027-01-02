@@ -67,8 +67,7 @@ const collectCommentLinesAndReportCode = (
           suggest: [
             {
               messageId: 'removeCommentedOutCode',
-              fix: (fixer) =>
-                fixer.removeRange(getCommentRemovalRange(sourceCode, [comment]))
+              fix: (fixer) => fixer.removeRange(getCommentRemovalRange(sourceCode, [comment]))
             }
           ]
         });
@@ -181,9 +180,7 @@ const reportObviousComment = (
 
   const obviousIncrementComment =
     isIncrementLikeStatement(nextStatement) &&
-    (commentWords.has('increase') ||
-      commentWords.has('increment') ||
-      commentWords.has('counter'));
+    (commentWords.has('increase') || commentWords.has('increment') || commentWords.has('counter'));
 
   const hasTriggerWords = TRIGGER_WORDS.some((word) => commentWords.has(word));
   const isObvious =
@@ -198,8 +195,7 @@ const reportObviousComment = (
       suggest: [
         {
           messageId: 'removeObviousComment',
-          fix: (fixer) =>
-            fixer.removeRange(getCommentRemovalRange(sourceCode, block.comments))
+          fix: (fixer) => fixer.removeRange(getCommentRemovalRange(sourceCode, block.comments))
         }
       ]
     });
@@ -222,14 +218,12 @@ const inspectCommentBlocks = (
   for (const block of blocks) {
     while (
       stmtIndex < statements.length &&
-      (!statements[stmtIndex].loc ||
-        statements[stmtIndex].loc.start.line <= block.endLine)
+      (!statements[stmtIndex].loc || statements[stmtIndex].loc.start.line <= block.endLine)
     ) {
       stmtIndex += 1;
     }
 
-    const nextStatement =
-      stmtIndex < statements.length ? statements[stmtIndex] : undefined;
+    const nextStatement = stmtIndex < statements.length ? statements[stmtIndex] : undefined;
     const prevStatement = stmtIndex > 0 ? statements[stmtIndex - 1] : undefined;
     const isOutsidePrevStatement =
       !prevStatement?.loc || block.endLine > prevStatement.loc.end.line;
@@ -261,8 +255,7 @@ const rule: TSESLint.RuleModule<MessageIds, Options> = {
     messages: {
       densityLimit:
         'Comment density exceeds the allowed limit ({{percent}}%, max {{max}}%). Code should be self-documenting.',
-      horizontalLimit:
-        'Comment line exceeds {{max}} characters. Please wrap the text.',
+      horizontalLimit: 'Comment line exceeds {{max}} characters. Please wrap the text.',
       verticalLimitDocstring:
         'Too many consecutive comment lines for a docstring (found {{lines}}, max {{max}}). Please move extensive explanations to external documentation or link the code.',
       verticalLimitInline:

@@ -146,6 +146,12 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Format check
+        run: npm run format:check
+
       - name: Lint (no warnings)
         run: npm run lint
 

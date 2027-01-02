@@ -253,7 +253,8 @@ describe('CLI init safe mode, flags, and bug fixes (built binary)', () => {
   });
 
   it('preserves existing generic eslint.config.mjs without duplicate export default', () => {
-    const existingConfig = 'import js from "@eslint/js";\n\nexport default [js.configs.recommended];\n';
+    const existingConfig =
+      'import js from "@eslint/js";\n\nexport default [js.configs.recommended];\n';
     fs.writeFileSync(
       path.join(rootDir, 'package.json'),
       JSON.stringify({ name: 'generic-existing', version: '1.0.0' }, null, 2),

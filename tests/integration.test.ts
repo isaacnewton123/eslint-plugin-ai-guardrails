@@ -61,10 +61,7 @@ describe('plugin exports', () => {
     expect(plugin.flatConfigs.strict.rules).toEqual({
       'ai-guardrails/max-file-lines': ['error', { max: 200 }],
       'ai-guardrails/max-function-lines': ['error', { max: 30 }],
-      'ai-guardrails/no-orphan-todos': [
-        'error',
-        { requireReference: true, requireDate: true }
-      ],
+      'ai-guardrails/no-orphan-todos': ['error', { requireReference: true, requireDate: true }],
       'ai-guardrails/no-ai-obvious-comments': 'error'
     });
   });
@@ -80,7 +77,8 @@ describe('plugin exports', () => {
       expect(legacyOverride.rules).not.toBe(flatPreset.rules);
     }
 
-    const legacyStrictMax = plugin.configs.strict.overrides[0].rules['ai-guardrails/max-file-lines'];
+    const legacyStrictMax =
+      plugin.configs.strict.overrides[0].rules['ai-guardrails/max-file-lines'];
     const flatStrictMax = plugin.flatConfigs.strict.rules['ai-guardrails/max-file-lines'];
     expect(legacyStrictMax).not.toBe(flatStrictMax);
     expect(legacyStrictMax[1]).not.toBe(flatStrictMax[1]);
@@ -160,11 +158,7 @@ describe('lazy @typescript-eslint/parser loading', () => {
       expect(isolatedPlugin.configs.recommended).toBeDefined();
       expect(isolatedPlugin.configs.strict).toBeDefined();
       expect(isolatedPlugin.flatConfigs).toBeDefined();
-      expect(Object.keys(isolatedPlugin.flatConfigs)).toEqual([
-        'relaxed',
-        'recommended',
-        'strict'
-      ]);
+      expect(Object.keys(isolatedPlugin.flatConfigs)).toEqual(['relaxed', 'recommended', 'strict']);
       expect(parserLoadSpy).not.toHaveBeenCalled();
 
       const firstRead = isolatedPlugin.flatConfigs.recommended;

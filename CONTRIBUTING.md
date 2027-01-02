@@ -54,23 +54,30 @@ npm install
 # 1. Compile TypeScript and generate CJS/ESM outputs (must run before lint & package checks)
 npm run build
 
-# 2. Ensure TypeScript and JavaScript files are warning-free (dogfoods ./dist/index.mjs)
+# 2. Typecheck all source and test files (src/ and tests/)
+npm run typecheck
+
+# 3. Verify code formatting across the repository (run `npm run format` to auto-fix)
+npm run format:check
+
+# 4. Ensure TypeScript and JavaScript files are warning-free (dogfoods ./dist/index.mjs)
 npm run lint
 
-# 3. Verify package.json version matches built plugin.meta.version
+# 5. Verify package.json version matches built plugin.meta.version
 npm run check:version
 
-# 4. Validate package exports
+# 6. Validate package exports
 npx publint --pack npm
 
-# 5. Validate TypeScript types (requires Node 20 or newer; skipped on Node 18 in CI)
+# 7. Validate TypeScript types (requires Node 20 or newer; skipped on Node 18 in CI)
 npx @arethetypeswrong/cli --pack
 
-# 6. Run tarball smoke tests (ESLint v9 flat config, ESLint v8 eslintrc, and CLI bins)
+# 8. Run tarball smoke tests (ESLint v9 flat config, ESLint v8 eslintrc, and CLI bins)
 npm run test:smoke
 
-# 7. Run all Jest unit and integration tests
+# 9. Run all Jest unit and integration tests (or with coverage thresholds enforced)
 npm test
+npm run test:coverage
 ```
 
 > **Note**: `npm run build` must run before `npm run lint` on a fresh checkout because `eslint.config.mjs` dogfoods the built plugin at `./dist/index.mjs` against `src/**/*.ts`.
@@ -80,11 +87,11 @@ npm test
 Running `npm install` automatically sets up Git hooks via Husky (`prepare` script). On every `git commit`, `.husky/pre-commit`:
 
 1. Blocks stray artifacts (`test-output.txt`, `bun.lock`, `bun.lockb`, `*.log`, `*.tgz`) from being committed.
-2. Runs `lint-staged` with `eslint --max-warnings 0` on staged `.ts`, `.js`, and `.mjs` files.
+2. Runs `lint-staged` with `prettier --write` and `eslint --max-warnings 0` on staged `.ts`, `.js`, and `.mjs` files, and `prettier --write` on staged `.json`, `.md`, `.yml`, and `.yaml` files.
 
 ## PR Guidelines
 
 - Write tests for new rules or CLI logic.
 - Record significant architectural decisions (new presets, compatibility changes, build/packaging changes, security constraints, or rule design trade-offs) by adding a numbered ADR in [`docs/decisions/`](docs/decisions/README.md) using [`docs/decisions/0000-template.md`](docs/decisions/0000-template.md).
 - Keep PRs focused on a single issue or feature.
-- Run the full local verification suite above (all 7 checks). If they pass, you're ready to submit!
+- Run the full local verification suite above. If all checks pass, you're ready to submit!

@@ -6,6 +6,5 @@ export interface RuleContextWithSourceCode {
   getSourceCode(): TSESLint.SourceCode;
 }
 
-export const resolveSourceCode = (
-  context: RuleContextWithSourceCode
-): TSESLint.SourceCode => context.sourceCode ?? context.getSourceCode();
+export const resolveSourceCode = (context: RuleContextWithSourceCode): TSESLint.SourceCode =>
+  context.sourceCode ?? context.getSourceCode();

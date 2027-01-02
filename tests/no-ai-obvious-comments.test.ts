@@ -1,10 +1,9 @@
 import { performance } from 'node:perf_hooks';
-import { Linter } from 'eslint';
-import { TSESLint } from '@typescript-eslint/utils';
+import { Linter, Rule, RuleTester } from 'eslint';
 import * as tsParser from '@typescript-eslint/parser';
 import rule from '../src/rules/no-ai-obvious-comments';
 
-const ruleTester = new TSESLint.RuleTester({
+const ruleTester = new RuleTester({
   languageOptions: {
     parser: tsParser
   }
@@ -32,7 +31,7 @@ const createFlatConfig = (ruleConfig: Linter.RuleEntry): Linter.FlatConfig =>
     }
   }) as unknown as Linter.FlatConfig;
 
-ruleTester.run('no-ai-obvious-comments', rule, {
+ruleTester.run('no-ai-obvious-comments', rule as unknown as Rule.RuleModule, {
   valid: [
     {
       // Valid density (< 50 lines, <= 30%)
@@ -525,19 +524,15 @@ describe('no-ai-obvious-comments validation and non-destructive fix behavior', (
     const linter = new Linter({ configType: 'flat' });
 
     expect(() =>
-      linter.verify(
-        '// ok\nconst x = 1;',
-        [createFlatConfig(['warn', { unknownKey: true }])],
-        { filename: 'sample.ts' }
-      )
+      linter.verify('// ok\nconst x = 1;', [createFlatConfig(['warn', { unknownKey: true }])], {
+        filename: 'sample.ts'
+      })
     ).toThrow(/unknownKey|additional properties/i);
 
     expect(() =>
-      linter.verify(
-        '// ok\nconst x = 1;',
-        [createFlatConfig(['warn', { maxDensity: 150 }])],
-        { filename: 'sample.ts' }
-      )
+      linter.verify('// ok\nconst x = 1;', [createFlatConfig(['warn', { maxDensity: 150 }])], {
+        filename: 'sample.ts'
+      })
     ).toThrow(/maxDensity|100/i);
   });
 
@@ -578,7 +573,9 @@ describe('no-ai-obvious-comments performance regression', () => {
     const code = `function f() {\n${body}\n}\nconst data = [${items}];\n`;
 
     const start = performance.now();
-    const messages = linter.verify(code, [config], { filename: 'adversarial.ts' });
+    const messages = linter.verify(code, [config], {
+      filename: 'adversarial.ts'
+    });
     const elapsedMs = performance.now() - start;
 
     expect(messages.every((msg) => msg.messageId !== 'obviousComment')).toBe(true);
