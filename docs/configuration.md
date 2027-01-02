@@ -147,53 +147,123 @@ module.exports = [
 ### `no-orphan-todos`
 
 ```json
-["error", { "requireReference": true, "requireDate": false, "dateFormat": "YYYY-MM-DD" }]
+[
+  "error",
+  {
+    "requireReference": true,
+    "requireDate": false,
+    "dateFormat": "YYYY-MM-DD",
+    "checkExpired": true,
+    "referencePatterns": [],
+    "terms": ["TODO", "FIXME", "HACK"]
+  }
+]
 ```
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `requireReference` | `boolean` | `true` | Require a URL or issue reference (`#123`) |
+| `requireReference` | `boolean` | `true` | Require a URL, issue (`#123`), ticket key (`PROJ-123`), or custom pattern |
 | `requireDate` | `boolean` | `false` | Require a date in `YYYY-MM-DD` format |
 | `dateFormat` | `string` | `"YYYY-MM-DD"` | Expected date format |
+| `checkExpired` | `boolean` | `true` | Report TODO deadlines that are strictly before today (UTC) |
+| `referencePatterns` | `string[]` | `[]` | Additional regex strings accepted as tracking references |
+| `terms` | `string[]` | `["TODO", "FIXME", "HACK"]` | Case-insensitive comment keywords to enforce |
 
 ### `no-ai-obvious-comments`
 
 ```json
-"warn"
+[
+  "warn",
+  {
+    "maxLineLength": 80,
+    "maxDensity": 20,
+    "maxSmallFileDensity": 30,
+    "smallFileLineThreshold": 50,
+    "maxDocstringLines": 10,
+    "maxInlineLines": 3,
+    "ignoreUrls": true,
+    "checkDensity": true,
+    "checkLineLength": true,
+    "checkVerticalLimits": true,
+    "checkCommentedOutCode": true,
+    "checkObviousComments": true
+  }
+]
 ```
 
-No options. Strictly enforces density constraints (max 20%), horizontal limits (80 chars), and content quality to ensure professional comments.
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `maxLineLength` | `number` | `80` | Maximum characters per comment line |
+| `maxDensity` | `number` | `20` | Maximum comment line percentage for normal files |
+| `maxSmallFileDensity` | `number` | `30` | Maximum comment line percentage for small files |
+| `smallFileLineThreshold` | `number` | `50` | Line count below which `maxSmallFileDensity` applies |
+| `maxDocstringLines` | `number` | `10` | Maximum consecutive lines for function docstrings |
+| `maxInlineLines` | `number` | `3` | Maximum consecutive lines for inline comment blocks |
+| `ignoreUrls` | `boolean` | `true` | Skip `maxLineLength` checks on comment lines containing URLs |
+| `ignorePattern` | `string` | `undefined` | Optional regex string to skip `maxLineLength` checks on matching lines |
+| `checkDensity` | `boolean` | `true` | Enable/disable comment density check |
+| `checkLineLength` | `boolean` | `true` | Enable/disable horizontal line length check |
+| `checkVerticalLimits` | `boolean` | `true` | Enable/disable vertical consecutive comment block limits |
+| `checkCommentedOutCode` | `boolean` | `true` | Enable/disable commented-out code detection |
+| `checkObviousComments` | `boolean` | `true` | Enable/disable obvious comment detection |
 
 ---
 
-## Recommended Team Configurations
+## Built-In Team Presets
+
+AI Guardrails ships three built-in presets (`relaxed`, `recommended`, and `strict`) for both ESLint v9 flat configs and ESLint v8 legacy configs.
 
 ### Relaxed (getting started)
 
+Sets `max-file-lines` to `500` (`warn`), `max-function-lines` to `80` (`warn`), `no-orphan-todos` to `warn`, and `no-ai-obvious-comments` to `warn`.
+
+```js
+// ESLint v9 (eslint.config.mjs)
+import aiGuardrails from 'eslint-plugin-ai-guardrails';
+
+export default [aiGuardrails.flatConfigs.relaxed];
+```
+
 ```json
+// ESLint v8 (.eslintrc.json)
 {
-  "rules": {
-    "ai-guardrails/max-file-lines": ["warn", { "max": 500 }],
-    "ai-guardrails/max-function-lines": ["warn", { "max": 80 }],
-    "ai-guardrails/no-orphan-todos": "warn",
-    "ai-guardrails/no-ai-obvious-comments": "warn"
-  }
+  "extends": ["plugin:ai-guardrails/relaxed"]
+}
+```
+
+### Recommended (default)
+
+Balanced defaults (`max-file-lines`: `warn`, `max-function-lines`: `warn`, `no-orphan-todos`: `error`, `no-ai-obvious-comments`: `warn`).
+
+```js
+// ESLint v9 (eslint.config.mjs)
+import aiGuardrails from 'eslint-plugin-ai-guardrails';
+
+export default [aiGuardrails.flatConfigs.recommended];
+```
+
+```json
+// ESLint v8 (.eslintrc.json)
+{
+  "extends": ["plugin:ai-guardrails/recommended"]
 }
 ```
 
 ### Strict (established teams)
 
+Sets `max-file-lines` to `200` (`error`), `max-function-lines` to `30` (`error`), `no-orphan-todos` to `error` with `{ requireReference: true, requireDate: true }`, and `no-ai-obvious-comments` to `error`.
+
+```js
+// ESLint v9 (eslint.config.mjs)
+import aiGuardrails from 'eslint-plugin-ai-guardrails';
+
+export default [aiGuardrails.flatConfigs.strict];
+```
+
 ```json
+// ESLint v8 (.eslintrc.json)
 {
-  "rules": {
-    "ai-guardrails/max-file-lines": ["error", { "max": 200 }],
-    "ai-guardrails/max-function-lines": ["error", { "max": 30 }],
-    "ai-guardrails/no-orphan-todos": [
-      "error",
-      { "requireReference": true, "requireDate": true }
-    ],
-    "ai-guardrails/no-ai-obvious-comments": "error"
-  }
+  "extends": ["plugin:ai-guardrails/strict"]
 }
 ```
 

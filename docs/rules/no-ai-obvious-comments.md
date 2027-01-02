@@ -1,6 +1,6 @@
 # ai-guardrails/no-ai-obvious-comments
 
-> **Type**: `problem` · **Default**: `warn` · **Fixable**: No
+> **Type**: `problem` · **Default**: `warn` · **Fixable**: No · **Suggestions**: Yes
 
 A comprehensive, multi-faceted comment linter that strictly enforces professional comment standards regarding density, vertical/horizontal limits, and content quality.
 
@@ -71,6 +71,45 @@ function processUser(user) {
 }
 ```
 
+## Editor Suggestions
+
+This rule provides safe, opt-in ESLint editor suggestions (quick-fixes) for `commentedOutCode` and `obviousComment` violations so you can remove flagged comments in one click without running destructive autofixes during `eslint --fix`. Density, horizontal, and vertical limit violations do not offer removal suggestions to avoid discarding valuable context.
+
 ## Options
 
-This rule currently has no configuration options. The thresholds (20%/30% density, 80 chars width, 10/3 lines vertical) are strictly enforced to guarantee a professional baseline.
+All options are optional and preserve the defaults below when omitted:
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `maxLineLength` | `number` | `80` | Maximum characters per comment line |
+| `maxDensity` | `number` | `20` | Maximum comment percentage for files with `>= smallFileLineThreshold` lines |
+| `maxSmallFileDensity` | `number` | `30` | Maximum comment percentage for files with `< smallFileLineThreshold` lines |
+| `smallFileLineThreshold` | `number` | `50` | Line count below which `maxSmallFileDensity` applies |
+| `maxDocstringLines` | `number` | `10` | Maximum consecutive lines for function docstrings |
+| `maxInlineLines` | `number` | `3` | Maximum consecutive lines for inline comment blocks |
+| `ignoreUrls` | `boolean` | `true` | Skip horizontal width checks on comment lines containing URLs |
+| `ignorePattern` | `string` | `undefined` | Optional regex string to skip horizontal width checks on matching lines |
+| `checkDensity` | `boolean` | `true` | Enable or disable comment density checking |
+| `checkLineLength` | `boolean` | `true` | Enable or disable horizontal line length checking |
+| `checkVerticalLimits` | `boolean` | `true` | Enable or disable consecutive comment block limits |
+| `checkCommentedOutCode` | `boolean` | `true` | Enable or disable commented-out code detection |
+| `checkObviousComments` | `boolean` | `true` | Enable or disable obvious comment detection |
+
+### Example Configuration
+
+```json
+{
+  "rules": {
+    "ai-guardrails/no-ai-obvious-comments": [
+      "warn",
+      {
+        "maxLineLength": 100,
+        "ignoreUrls": true,
+        "ignorePattern": "@see\\s+",
+        "maxDocstringLines": 15,
+        "checkDensity": false
+      }
+    ]
+  }
+}
+```
